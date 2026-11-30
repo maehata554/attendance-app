@@ -18,7 +18,6 @@ class UserSeeder extends Seeder
             'email' => 'user1@example.com',
             'password' => Hash::make('password'),
             'email_verified_at' => now(),
-            'role' => 0,
         ]);
         //ユーザー２（一般ユーザー）
         User::factory()->create([
@@ -26,15 +25,7 @@ class UserSeeder extends Seeder
             'email' => 'user2@example.com',
             'password' => Hash::make('password'),
             'email_verified_at' => now(),
-            'role' => 0,
         ]);
-        //ユーザー３（管理者ユーザー）
-        User::factory()->create([
-            'name' => '管理者',
-            'email' => 'user3@example.com',
-            'password' => Hash::make('password'),
-            'email_verified_at' => now(),
-            'role' => 1,
-        ]);
+        // Removed extra closing bracket
     }
 }

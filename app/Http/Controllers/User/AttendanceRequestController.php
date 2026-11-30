@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Http\Controllers\User;
+
+use App\Models\Attendance;
+use App\Models\AttendanceRequest;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\AttendanceRequestStoreRequest;
+use App\Http\Requests\BreakRequestStoreRequest;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Carbon\Carbon;
+
+class AttendanceRequestController extends Controller
+{
+    //申請一覧の表示
+    public function list()
+    {
+        $user = Auth::guard('user')->user();
+        $requests = AttendanceRequest::where('user_id', $user->id)->orderByDesc('created_at')->get();
+        //一覧に必要なデータをビューに渡す
+        $formattedApplications = $requests->map(
+            function ($req) {
+                $approvalStatus = match ($req->status) {
+                    'pending' => '承認待ち',
+                    'approved' => '承認済み',
+                    default => $req->status,
+                };
+                return [
+                    'id' => $req->id,
+                    'approval_status' => $approvalStatus,
+                    'date' => Carbon::parse($req->attendance_date)->format('Y-m-d'),
+                    'comment' => $req->comment,
+                    'application_date' => $req->created_at ? Carbon::parse($req->created_at)->format('Y/m/d') : '',
+                ];
+            }
+        );
+        return view('user.user-application-list', compact('user', 'formattedApplications'));
+    }
+
+
+    public function store(AttendanceRequestStoreRequest $request, $id, BreakRequestController $breakRequestController)
+    {
+        $user = Auth::guard('user')->user();
+        $attendance = Attendance::with('breakRecord')->where('user_id', $user->id)->findOrFail($id);
+        //休憩のバリデーションを実行
+        $breakRequest = new BreakRequestStoreRequest();
+        $breakRequest->replace($request->all());
+        $breakValidator = Validator::make(
+            $request->all(),
+            $breakRequest->rules(),
+            $breakRequest->messages()
+        );
+        $breakRequest->withValidator($breakValidator);
+
+        if ($breakValidator->fails()) {
+            return redirect()->back()->withErrors($breakValidator)->withInput();
+        }
+        //承認待ちがある場合は申請できない
+        $hasPending = AttendanceRequest::where('attendance_id', $attendance->id)->where('user_id', $user->id)->where('status', 'pending')->exists();
+        if ($hasPending) {
+            return redirect()->back()->withErrors(['comment' => '承認待ちのため修正はできません']);
+        }
+        $attendanceDate = Carbon::parse($attendance->attendance_date)->toDateString();
+        $newClockIn = $request->input('new_clock_in');
+        $newClockOut = $request->input('new_clock_out');
+        $rawBreakIn = $request->input('new_break_in', []);
+        $rawBreakOut = $request->input('new_break_out', []);
+        $breakIns = is_array($rawBreakIn) ? array_values($rawBreakIn) : (filled($rawBreakIn) ? [Arr::first(arr::wrap($rawBreakIn))] : []);
+        $breakOuts = is_array($rawBreakOut) ? array_values($rawBreakOut) : (filled($rawBreakOut) ? [Arr::first(arr::wrap($rawBreakOut))] : []);
+
+        DB::transaction(function () use ($breakRequest, $user, $attendance, $request, $breakRequestController, $attendanceDate, $newClockIn, $newClockOut, $breakIns, $breakOuts) {
+            $existingBreaks = $attendance->breakRecord->sortBy('id')->values();
+            $attendanceRequest = AttendanceRequest::create([
+                'attendance_id' => $attendance->id,
+                'break_record_id' => $existingBreaks->first()?->id,
+                'user_id' => $user->id,
+                'attendance_date' => $attendanceDate,
+                'requested_clock_in' => Carbon::parse("{$attendanceDate} {$newClockIn}:00"),
+                'requested_clock_out' => Carbon::parse("{$attendanceDate} {$newClockOut}:00"),
+                'clock_in' => $attendance->clock_in,
+                'clock_out' => $attendance->clock_out,
+                'status' => 'pending',
+                'comment' => $request->input('comment'),
+            ]);
+
+            $breakRequestController->store(
+                $attendance,
+                $attendanceRequest,
+                $existingBreaks,
+                $breakIns,
+                $breakOuts
+            );
+        });
+        return redirect()->route('request.list');
+    }
+}

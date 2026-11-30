@@ -33,6 +33,13 @@ class User extends Authenticatable
         return $this->hasMany(AttendanceRequest::class);
     }
 
+    public function getAttendanceStatusAttribute(): string
+    {
+        $todayAttendance = $this->attendances()->where('attendance_date', today())->first();
+
+        return $todayAttendance ? $todayAttendance->status : '勤務外';
+    }
+
     /**
      * The attributes that should be hidden for serialization.
      *

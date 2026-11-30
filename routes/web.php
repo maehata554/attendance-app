@@ -1,6 +1,12 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Admin\AuthController as AdminAuthController;
+use App\Http\Controllers\User\AuthController as UserAuthController;
+use App\Http\Controllers\User\AttendanceController;
+use App\Http\Controllers\User\RegisterController;
+use App\Http\Controllers\User\AttendanceRequestController;
+use App\Models\Admin;
 
 /*
 |--------------------------------------------------------------------------
@@ -15,4 +21,44 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
+});
+
+//一般ユーザの会員登録
+Route::middleware('guest:user')->group(function () {
+    Route::get('/register', [RegisterController::class, 'showRegisterForm'])->name('register');
+    Route::post('/register', [RegisterController::class, 'register'])->name('register.post');
+});
+
+//一般ユーザーのログイン
+Route::middleware('guest:user')->group(function () {
+    Route::get('/login', [UserAuthController::class, 'showLoginForm'])->name('user.login');
+    Route::post('/login', [UserAuthController::class, 'login'])->name('login.post');
+});
+//一般ユーザーのログイン後
+Route::middleware('auth:user')->group(function () {
+    Route::get('/attendance', [AttendanceController::class, 'index'])->name('user.attendance');
+    Route::post('/attendance', [AttendanceController::class, 'store'])->name('user.attendance.store');
+    Route::post('/logout', [UserAuthController::class, 'logout'])->name('user.logout');
+    //勤怠一覧へ飛ぶ
+    Route::get('/attendance/list', [AttendanceController::class, 'list'])->name('attendance.list');
+    //勤怠詳細画面へ飛ぶ
+    Route::get('/attendance/detail/tail/{id}', [AttendanceController::class, 'show'])->name('attendance.detail');
+    Route::get('/attendance/{id}', [AttendanceController::class, 'show'])->name('attendance.show');
+    //勤怠修正の申請
+    Route::post('/attendance/{id}', [AttendanceRequestController::class, 'store'])->name('attendance.request.store');
+    //申請一覧へ飛ぶ
+    Route::get('/stamp_correction_request/list', [AttendanceRequestController::class, 'list'])->name('attendance.request.list');
+});
+
+//管理者ログイン
+Route::prefix('admin')->name('admin.')->middleware('guest:admin')->group(function () {
+    Route::get('/login', [AdminAuthController::class, 'showLoginForm'])->name('login');
+    Route::post('/login', [AdminAuthController::class, 'login'])->name('admin.login.post');
+});
+//管理者用ログイン後
+Route::prefix('admin')->name('admin.')->middleware('auth:admin')->group(function () {
+    Route::get('/attendance/list', function () {
+        return view('admin.admin-application-list');
+    })->name('admin.attendance.list');
+    Route::post('/logout', [AdminAuthController::class, 'logout'])->name('admin.logout');
 });

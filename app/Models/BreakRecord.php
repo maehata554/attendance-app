@@ -21,6 +21,12 @@ class BreakRecord extends Model
         'break_out' => 'datetime',
         ];
 
+
+    public function breakRequest()
+    {
+        return $this->hasMany(BreakRequest::class, 'break_record_id');
+    }
+
     public function attendance():BelongsTo
     {
         return $this->belongsTo(Attendance::class);

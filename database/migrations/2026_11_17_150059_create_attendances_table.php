@@ -17,7 +17,7 @@ return new class extends Migration
             $table->date('attendance_date');
             $table->datetime('clock_in')->nullable();
             $table->datetime('clock_out')->nullable();
-            $table->string('status')->default('off');
+            $table->string('status')->default('勤務外');
             $table->timestamps();
 
             $table->unique(['user_id', 'attendance_date']);
