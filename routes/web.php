@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
+use App\Http\Controllers\Admin\CheckController;
 use App\Http\Controllers\User\AuthController as UserAuthController;
 use App\Http\Controllers\User\AttendanceController;
 use App\Http\Controllers\User\RegisterController;
@@ -52,13 +53,12 @@ Route::middleware('auth:user')->group(function () {
 
 //管理者ログイン
 Route::prefix('admin')->name('admin.')->middleware('guest:admin')->group(function () {
-    Route::get('/login', [AdminAuthController::class, 'showLoginForm'])->name('login');
-    Route::post('/login', [AdminAuthController::class, 'login'])->name('admin.login.post');
-});
-//管理者用ログイン後
-Route::prefix('admin')->name('admin.')->middleware('auth:admin')->group(function () {
-    Route::get('/attendance/list', function () {
-        return view('admin.admin-application-list');
-    })->name('admin.attendance.list');
-    Route::post('/logout', [AdminAuthController::class, 'logout'])->name('admin.logout');
-});
+        Route::get('/login', [AdminAuthController::class, 'showLoginForm'])->name('login');
+        Route::post('/login', [AdminAuthController::class, 'login'])->name('login.post');
+    });
+
+    //ログイン後に利用する管理画面
+    Route::middleware('auth:admin')->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/attendance/list', [CheckController::class, 'index'])->name('attendance-list');
+        Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
+    });

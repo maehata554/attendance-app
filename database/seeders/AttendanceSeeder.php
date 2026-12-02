@@ -186,7 +186,7 @@ class AttendanceSeeder extends Seeder
             'attendance_date' => $attendanceDate,
             'clock_in' => "{$attendanceDate} {$clockIn}",
             'clock_out' => "{$attendanceDate} {$clockOut}",
-            'status' => 'off',
+            'status' => '退勤済み',
             'created_at' => $timestamp,
             'updated_at' => $timestamp,
         ]);

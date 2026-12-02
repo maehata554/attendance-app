@@ -22,7 +22,7 @@ class AttendanceController extends Controller
             ->whereDate('attendance_date', $now->toDateString())
             ->first();
         $user->attendance_status = $attendance ? $attendance->status : '勤務外';
-        return view('user.attendance-register', compact('user', 'formattedDate', 'formattedTime', ));
+        return view('user.attendance-register', compact('user', 'formattedDate', 'formattedTime'));
     }
 
     //打刻処理(出勤・退勤・休憩入り・休憩終了)

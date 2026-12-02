@@ -23,7 +23,7 @@ class AuthController extends Controller
             ])->onlyInput('email');
         }
         $request->session()->regenerate();
-        return redirect()->route('admin.admin-application');
+        return redirect()->route('admin.attendance-list');
     }
 
     public function logout()
@@ -31,6 +31,6 @@ class AuthController extends Controller
         Auth::guard('admin')->logout();
         request()->session()->invalidate();
         request()->session()->regenerateToken();
-        return redirect()->route('admin.admin-login');
+        return redirect()->route('admin.login');
     }
 }
