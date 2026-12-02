@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StampCorrectionRequest;
 use App\Models\User;
 use Carbon\Carbon;
 use App\Models\Attendance;
+use Illuminate\Support\Facades\DB;
 
 class CheckController extends Controller
 {
@@ -61,7 +63,85 @@ class CheckController extends Controller
                 'nextDay',
                 'users',
                 'attendanceRecords'
-            ));
+            )
+        );
     }
-    //
+    //詳細の表示
+    public function show($id)
+    {
+        $attendance = Attendance::with(['user', 'breakRecord'])->findOrFail($id);
+        $user = $attendance->user;
+
+        $breaks = $attendance->breakRecord->sortBy('id')->values()->map(function ($break) {
+            return [
+                'break_in' => $break->break_in ? Carbon::parse($break->break_in)->format('H:i') : '',
+                'break_out' => $break->break_out ? Carbon::parse($break->break_out)->format('H:i') : '',
+            ];
+        })->toArray();
+
+        $attendanceDate = Carbon::parse($attendance->attendance_date);
+
+        $attendanceRecord = [
+            'id' => $attendance->id,
+            'year' => $attendanceDate->format('Y'),
+            'date' => $attendanceDate->format('m/d'),
+            'clock_in' => $attendance->clock_in ? Carbon::parse($attendance->clock_in)->format('H:i') : '',
+            'clock_out' => $attendance->clock_out ? Carbon::parse($attendance->clock_out)->format('H:i') : '',
+            'breaks' => $breaks,
+            'comment' => $attendance->comment ?? '',
+        ];
+        return view('admin.admin-detail', compact('attendance', 'user', 'attendanceRecord'));
+    }
+
+    public function update(StampCorrectionRequest $request, Attendance|int|string $attendance)
+    {
+        if (!$attendance instanceof Attendance) {
+            $attendance = Attendance::with('breakRecord')->findOrFail($attendance);
+        } else {
+            $attendance->loadMissing('breakRecord');
+        }
+
+        $validated = $request->validated();
+
+        DB::transaction(function () use ($request, $attendance, $validated) {
+            $baseDate = Carbon::parse($attendance->attendance_date)->toDateString();
+
+            $clockIn = !empty($validated['new_clock_in'])
+                ? Carbon::parse("{$baseDate} {$validated['new_clock_in']}:00")
+                : $attendance->clock_in;
+
+            $clockOut = !empty($validated['new_clock_out'])
+                ? Carbon::parse("{$baseDate} {$validated['new_clock_out']}:00")
+                : $attendance->clock_out;
+
+            $attendance->update([
+                'clock_in' => $clockIn,
+                'clock_out' => $clockOut,
+                'comment' => $validated['comment'],
+            ]);
+
+            if ($request->has('new_break_in') || $request->has('new_break_out')) {
+                $attendance->breakRecord()->delete();
+
+                $breakIns = $validated['new_break_in'] ?? [];
+                $breakOuts = $validated['new_break_out'] ?? [];
+                $count = max(count($breakIns), count($breakOuts));
+
+                for ($i = 0; $i < $count; $i++) {
+                    $inStr = $breakIns[$i] ?? null;
+                    $outStr = $breakOuts[$i] ?? null;
+
+                    if ($inStr && $outStr) {
+                        $attendance->breakRecord()->create([
+                            'break_in' => Carbon::parse("{$baseDate} {$inStr}:00"),
+                            'break_out' => Carbon::parse("{$baseDate} {$outStr}:00"),
+                        ]);
+                    }
+                }
+            }
+        });
+
+        return redirect()
+            ->route('admin.attendance-list', ['date' => Carbon::parse($attendance->attendance_date)->toDateString()]);
+    }
 }
