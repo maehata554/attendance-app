@@ -30,6 +30,7 @@ class AttendanceRequestController extends Controller
                 };
                 return [
                     'id' => $req->id,
+                    'attendance_id' => $req->attendance_id,
                     'approval_status' => $approvalStatus,
                     'date' => Carbon::parse($req->attendance_date)->format('Y-m-d'),
                     'comment' => $req->comment,
@@ -40,7 +41,15 @@ class AttendanceRequestController extends Controller
         return view('user.user-application-list', compact('user', 'formattedApplications'));
     }
 
+    public function show($id)
+    {
+        $user = Auth::guard('user')->user();
+        $attendanceRequest = AttendanceRequest::where('id', $id)
+            ->where('user_id', $user->id)
+            ->firstOrFail();
 
+        return redirect()->route('attendance.detail', ['id' => $attendanceRequest->attendance_id]);
+    }
     public function store(AttendanceRequestStoreRequest $request, $id, BreakRequestController $breakRequestController)
     {
         $user = Auth::guard('user')->user();
@@ -94,6 +103,6 @@ class AttendanceRequestController extends Controller
                 $breakOuts
             );
         });
-        return redirect()->route('request.list');
+        return redirect()->route('attendance.request.list');
     }
 }

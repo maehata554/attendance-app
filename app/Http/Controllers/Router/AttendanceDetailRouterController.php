@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Router;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Admin\CheckController;
-use App\Http\Controllers\User\AttendanceController;
+use App\Http\Controllers\Admin\StampCorrectionController;
 use App\Http\Controllers\User\AttendanceRequestController;
 use App\Http\Requests\AttendanceRequestStoreRequest;
 use App\Http\Requests\StampCorrectionRequest;
@@ -16,17 +16,27 @@ class AttendanceDetailRouterController extends Controller
 {
     public function show(Request $request, $id)
     {
-        // 1. 管理者としてログイン中なら管理者側の詳細URLへリダイレクト
+        if (Auth::guard('user')->check() && !$request->is('admin/*')) {
+            return redirect()->route('attendance.detail', ['id' => $id]);
+        }
+
         if (Auth::guard('admin')->check()) {
             return redirect()->route('admin.attendance.show', ['id' => $id]);
         }
 
-        // 2. 一般ユーザーとしてログイン中なら一般ユーザー側の詳細を表示
-        if (Auth::guard('user')->check()) {
-            return app(AttendanceController::class)->show($id);
+        return redirect()->route('user.login');
+    }
+    // 申請一覧（/stamp_correction_request/list）の振り分け
+    public function applicationList()
+    {
+        if (Auth::guard('admin')->check()) {
+            return app(StampCorrectionController::class)->index();
         }
 
-        // 3. どちらにも未ログインならログイン画面へ
+        if (Auth::guard('user')->check()) {
+            return app(AttendanceRequestController::class)->list();
+        }
+
         return redirect()->route('user.login');
     }
 
@@ -37,6 +47,7 @@ class AttendanceDetailRouterController extends Controller
                 $request,
                 new StampCorrectionRequest()
             );
+            //noinspection SpellCheckingInspection
             $correctionRequest->setContainer(app())->setRedirector(app('redirect'));
             $correctionRequest->validateResolved();
 

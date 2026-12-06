@@ -22,6 +22,15 @@ class AuthController extends Controller
                 'email' => 'ログイン情報が登録されていません',
             ])->onlyInput('email');
         }
+
+        //web guardに認証状態を作る
+
+        $adminUser = Auth::guard('admin')->user();
+        Auth::guard('web')->login($adminUser);
+        if ($adminUser) {
+            $adminUser->admin_status = true;
+        }
+
         $request->session()->regenerate();
         return redirect()->route('admin.attendance-list');
     }
@@ -29,6 +38,7 @@ class AuthController extends Controller
     public function logout()
     {
         Auth::guard('admin')->logout();
+        Auth::guard('web')->logout();
         request()->session()->invalidate();
         request()->session()->regenerateToken();
         return redirect()->route('admin.login');

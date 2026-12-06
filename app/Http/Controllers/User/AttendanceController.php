@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\User;
 use App\Models\Attendance;
+use App\Models\AttendanceRequest;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -176,15 +177,23 @@ class AttendanceController extends Controller
     {
         $user = Auth::guard('user')->user();
         $attendance = Attendance::with('breakRecord')->where('user_id', $user->id)->findOrFail($id);
-        $latestRequest = null;
+        $latestRequest = AttendanceRequest::where('attendance_id', $attendance->id)
+            ->where('user_id', $user->id)
+            ->where('status', 'pending')
+            ->latest('id')
+            ->first();
+
+        $clockIn = $latestRequest?->requested_clock_in ?? $attendance->clock_in;
+        $clockOut = $latestRequest?->requested_clock_out ?? $attendance->clock_out;
+
         //詳細に必要なデータ
         $data = [
             'id' => $attendance->id,
-            'application' => null,
+            'application' => $latestRequest,
             'year' => Carbon::parse($attendance->attendance_date)->format('Y'),
             'date' => Carbon::parse($attendance->attendance_date)->format('m/d'),
-            'clock_in' => $attendance->clock_in ? Carbon::parse($attendance->clock_in)->format('H:i') : '',
-            'clock_out' => $attendance->clock_out ? Carbon::parse($attendance->clock_out)->format('H:i') : '',
+            'clock_in' => $clockIn ? Carbon::parse($clockIn)->format('H:i') : '',
+            'clock_out' => $clockOut ? Carbon::parse($clockOut)->format('H:i') : '',
             'comment' => data_get($latestRequest, 'comment', ''),
             'breaks' => $attendance->breakRecord->map(function ($b) {
                 return [
