@@ -30,10 +30,12 @@ class AttendanceDetailRouterController extends Controller
     public function applicationList()
     {
         if (Auth::guard('admin')->check()) {
+            Auth::shouldUse('admin');
             return app(StampCorrectionController::class)->index();
         }
 
         if (Auth::guard('user')->check()) {
+            Auth::shouldUse('user');
             return app(AttendanceRequestController::class)->list();
         }
 
