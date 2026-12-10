@@ -40,7 +40,7 @@ class AttendanceRequestStoreRequest extends FormRequest
     }
     public function withValidator(Validator $validator): void
     {
-        $validator->after(function (Validator $validator) {
+        $validator->after(function (Validator $validator): void {
             if ($validator->errors()->hasAny(['new_clock_in', 'new_clock_out'])) {
                 return;
             }

@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\Admin\CheckController;
 use App\Http\Controllers\Admin\StampCorrectionController;
@@ -49,18 +50,34 @@ Route::middleware('auth:user')->group(function () {
     Route::get('/attendance/detail/{id}', [AttendanceController::class, 'show'])->name('attendance.detail');
     //申請詳細
     Route::get('/application/{id}', [AttendanceRequestController::class, 'show'])->name('attendance.request.show');
-
     //勤怠修正の申請
     Route::post('/attendance/detail/{id}', [AttendanceRequestController::class, 'store'])->name('attendance.request.store');
-    Route::post('/attendance/{id}', [AttendanceRequestController::class, 'store'])->name('attendance.request.store');
+});
+//詳細確認
+Route::middleware('auth:user,admin')->group(function () {
+    Route::get('/attendance/{id}', function (string $id) {
+        if (Auth::guard('admin')->check() && ! Auth::guard('user')->check()) {
+            return redirect()->route('admin.attendance.show', ['id' => $id]);
+        }
+
+        if (Auth::guard('user')->check()) {
+            return redirect()->route('attendance.detail', ['id' => $id]);
+        }
+
+        if (Auth::guard('admin')->check()) {
+            return redirect()->route('admin.attendance.show', ['id' => $id]);
+        }
+
+        return redirect()->route('user.login');
+    })->name('attendance.router.show');
+
+    Route::post('/attendance/{id}', [AttendanceDetailRouterController::class, 'update'])
+        ->name('attendance.router.update');
 });
 //共通パスの申請一覧
 Route::middleware('auth:user,admin')->get('/stamp_correction_request/list', [AttendanceDetailRouterController::class, 'applicationList'])
     ->name('attendance.request.list');
 
-// もし /attendance/{id} にアクセスされた場合の振り分け（404防止）
-Route::middleware('auth:user,admin')->get('/attendance/{id}', [AttendanceDetailRouterController::class, 'show'])
-    ->name('attendance.router.show');
 
 //管理者ログイン
 Route::prefix('admin')->name('admin.')->middleware('guest:admin')->group(function () {
@@ -69,17 +86,13 @@ Route::prefix('admin')->name('admin.')->middleware('guest:admin')->group(functio
 });
 
 //ログイン後に利用する管理画面
-Route::middleware('auth:admin')->name('admin.')->group(function () {
-    Route::get('/admin/attendance/list', [CheckController::class, 'index'])->name('attendance-list');
-    //詳細表示
-    Route::get('/admin/attendance/{id}', [CheckController::class, 'show'])->name('attendance.show');
-    Route::post('/admin/attendance/{id}', [CheckController::class, 'update'])->name('attendance.update');
-    //スタッフ一覧
-    Route::get('/admin/staff/list', [CheckController::class, 'staffList'])->name('staff-list');
-    //スタッフの月次勤怠
-    Route::get('/admin/attendance/staff/{id}', [CheckController::class, 'staffAttendanceList'])->name('staff-attendance');
-    //管理者修正申請承認画面
+Route::prefix('admin')->name('admin.')->middleware('auth:admin')->group(function () {
+    Route::get('/attendance/list', [CheckController::class, 'index'])->name('attendance-list');
+    Route::get('/attendance/{id}', [CheckController::class, 'show'])->name('attendance.show');
+    Route::post('/attendance/{id}', [CheckController::class, 'update'])->name('attendance.update');
+    Route::get('/staff/list', [CheckController::class, 'staffList'])->name('staff-list');
+    Route::get('/attendance/staff/{id}', [CheckController::class, 'staffAttendanceList'])->name('staff-attendance');
     Route::get('/stamp_correction_request/approve/{attendance_correct_request_id}', [StampCorrectionController::class, 'show'])->name('stamp-correction.show');
     Route::post('/stamp_correction_request/approve/{attendance_correct_request_id}', [StampCorrectionController::class, 'approve'])->name('stamp-correction.approve');
-    Route::post('/admin/logout', [AdminAuthController::class, 'logout'])->name('logout');
+    Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
 });

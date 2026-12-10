@@ -6,50 +6,65 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Admin\CheckController;
 use App\Http\Controllers\Admin\StampCorrectionController;
 use App\Http\Controllers\User\AttendanceRequestController;
+use App\Http\Controllers\User\AttendanceController;
 use App\Http\Requests\AttendanceRequestStoreRequest;
 use App\Http\Requests\StampCorrectionRequest;
 use Illuminate\Http\Request;
 use App\Http\Controllers\User\BreakRequestController;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
 
 class AttendanceDetailRouterController extends Controller
 {
-    public function show(Request $request, $id)
+    private function isAdminRequest(Request $request): bool
     {
-        if (Auth::guard('user')->check() && !$request->is('admin/*')) {
-            return redirect()->route('attendance.detail', ['id' => $id]);
+        $referer = (string) $request->headers->get('referer', '');
+        return $request->is('admin/*') || str_contains($referer, '/admin');
+    }
+
+    private function shouldUseAdmin(Request $request): bool
+    {
+        if (!Auth::guard('admin')->check()) {
+            return false;
         }
 
-        if (Auth::guard('admin')->check()) {
-            return redirect()->route('admin.attendance.show', ['id' => $id]);
+        if (!Auth::guard('user')->check()) {
+            return true;
+        }
+
+        return $this->isAdminRequest($request);
+    }
+
+    private function fallbackRedirect(Request $request): RedirectResponse
+    {
+        if ($this->isAdminRequest($request)) {
+            return redirect()->route('admin.login');
         }
 
         return redirect()->route('user.login');
     }
-    // 申請一覧（/stamp_correction_request/list）の振り分け
-    public function applicationList()
+
+    public function show(Request $request, int|string $id): View|RedirectResponse
     {
-        if (Auth::guard('admin')->check()) {
-            Auth::shouldUse('admin');
-            return app(StampCorrectionController::class)->index();
+        if ($this->shouldUseAdmin($request)) {
+            return app(CheckController::class)->show($id);
         }
 
         if (Auth::guard('user')->check()) {
-            Auth::shouldUse('user');
-            return app(AttendanceRequestController::class)->list();
+            return app(AttendanceController::class)->show($id);
         }
 
-        return redirect()->route('user.login');
+        return $this->fallbackRedirect($request);
     }
 
-    public function update(Request $request, $id)
+    public function update(Request $request, int|string $id): RedirectResponse
     {
-        if (Auth::guard('admin')->check()) {
+        if ($this->shouldUseAdmin($request)) {
             $correctionRequest = StampCorrectionRequest::createFrom(
                 $request,
                 new StampCorrectionRequest()
             );
-            //noinspection SpellCheckingInspection
             $correctionRequest->setContainer(app())->setRedirector(app('redirect'));
             $correctionRequest->validateResolved();
 
@@ -61,7 +76,6 @@ class AttendanceDetailRouterController extends Controller
                 $request,
                 new AttendanceRequestStoreRequest()
             );
-            //noinspection SpellCheckingInspection
             $userRequest->setContainer(app())->setRedirector(app('redirect'));
             $userRequest->validateResolved();
 
@@ -72,6 +86,19 @@ class AttendanceDetailRouterController extends Controller
             );
         }
 
-        return redirect()->route('user.login');
+        return $this->fallbackRedirect($request);
+    }
+
+    public function applicationList(Request $request): RedirectResponse|View
+    {
+        if ($this->shouldUseAdmin($request)) {
+            return app(StampCorrectionController::class)->index();
+        }
+
+        if (Auth::guard('user')->check()) {
+            return app(AttendanceRequestController::class)->list();
+        }
+
+        return $this->fallbackRedirect($request);
     }
 }

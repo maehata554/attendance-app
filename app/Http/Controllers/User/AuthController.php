@@ -4,16 +4,18 @@ namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UserLoginRequest;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
 
 class AuthController extends Controller
 {
-    public function showLoginForm()
+    public function showLoginForm(): View
     {
         return view('user.user-login');
     }
 
-    public function login(UserLoginRequest $request)
+    public function login(UserLoginRequest $request): RedirectResponse
     {
         $credentials = $request->validated();
 
@@ -25,7 +27,7 @@ class AuthController extends Controller
         $request->session()->regenerate();
         return redirect()->route('user.attendance');
     }
-    public function logout()
+    public function logout(): RedirectResponse
     {
         Auth::guard('user')->logout();
         request()->session()->invalidate();

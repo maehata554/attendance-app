@@ -40,7 +40,7 @@ class BreakRequestStoreRequest extends FormRequest
 
     public function withValidator(Validator $validator): void
     {
-        $validator->after(function (Validator $validator) {
+        $validator->after(function (Validator $validator): void {
             if (!$this->filled('new_clock_in') || !$this->filled('new_clock_out')) {
                     return;
             }

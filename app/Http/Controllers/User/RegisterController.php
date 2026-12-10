@@ -1,6 +1,8 @@
 <?php
 
 namespace App\Http\Controllers\User;
+use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
 use App\Http\Requests\UserRegisterRequest;
 use App\Models\User;
 use App\Http\Controllers\Controller;
@@ -9,11 +11,11 @@ use Illuminate\Support\Facades\Auth;
 
 class RegisterController extends Controller
 {
-    public function showRegisterForm()
+    public function showRegisterForm(): View
     {
         return view('user.register');
     }
-    public function register(UserRegisterRequest $request)
+    public function register(UserRegisterRequest $request): RedirectResponse
     {
         $data = $request->validated();
         $user = User::create([

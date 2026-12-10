@@ -5,6 +5,8 @@ namespace App\Http\Controllers\User;
 use App\Models\Attendance;
 use App\Models\AttendanceRequest;
 use App\Http\Controllers\Controller;
+use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
 use App\Http\Requests\AttendanceRequestStoreRequest;
 use App\Http\Requests\BreakRequestStoreRequest;
 use Illuminate\Support\Arr;
@@ -16,7 +18,7 @@ use Carbon\Carbon;
 class AttendanceRequestController extends Controller
 {
     //申請一覧の表示
-    public function list()
+    public function list(): View
     {
         $user = Auth::guard('user')->user();
         $requests = AttendanceRequest::where('user_id', $user->id)->orderByDesc('created_at')->get();
@@ -41,7 +43,7 @@ class AttendanceRequestController extends Controller
         return view('user.user-application-list', compact('user', 'formattedApplications'));
     }
 
-    public function show($id)
+    public function show(int|string $id): RedirectResponse
     {
         $user = Auth::guard('user')->user();
         $attendanceRequest = AttendanceRequest::where('id', $id)
@@ -50,7 +52,7 @@ class AttendanceRequestController extends Controller
 
         return redirect()->route('attendance.detail', ['id' => $attendanceRequest->attendance_id]);
     }
-    public function store(AttendanceRequestStoreRequest $request, $id, BreakRequestController $breakRequestController)
+    public function store(AttendanceRequestStoreRequest $request, int|string $id, BreakRequestController $breakRequestController): RedirectResponse
     {
         $user = Auth::guard('user')->user();
         $attendance = Attendance::with('breakRecord')->where('user_id', $user->id)->findOrFail($id);

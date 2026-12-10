@@ -41,7 +41,7 @@ class StampCorrectionRequest extends FormRequest
 
     public function withValidator(Validator $validator): void
     {
-        $validator->after(function (Validator $validator) {
+        $validator->after(function (Validator $validator): void {
             $clockIn = $this->filled('new_clock_in')
                 ? Carbon::createFromFormat('H:i', $this->input('new_clock_in'))
                 : null;

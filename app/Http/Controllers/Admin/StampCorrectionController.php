@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceRequest;
 use App\Models\Attendance;
+use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Fluent;
@@ -17,14 +19,11 @@ class StampCorrectionController extends Controller
         $adminUser = Auth::guard('admin')->user();
 
         if ($adminUser) {
-            if (!Auth::guard('web')->check() || Auth::guard('web')->id() !== $adminUser->id) {
-                Auth::guard('web')->login($adminUser);
-            }
             $adminUser->admin_status = true;
         }
     }
     //修正申請一覧
-    public function index()
+    public function index(): View
     {
         $this->syncAdminAuth();
 
@@ -54,7 +53,7 @@ class StampCorrectionController extends Controller
     /**
      * 修正申請詳細の表示
      */
-    public function show($attendance_correct_request_id)
+    public function show(int|string $attendance_correct_request_id): View
     {
         $this->syncAdminAuth();
 
@@ -103,7 +102,7 @@ class StampCorrectionController extends Controller
     /**
      * 修正申請の承認処理
      */
-    public function approve($attendance_correct_request_id)
+    public function approve(int|string $attendance_correct_request_id): RedirectResponse
     {
         $this->syncAdminAuth();
         $req = AttendanceRequest::with(['attendance.breakRecord'])
@@ -127,19 +126,25 @@ class StampCorrectionController extends Controller
                 if (method_exists($req, 'breakRequests') && $req->breakRequests()->exists()) {
                     $attendance->breakRecord()->delete();
 
-                    foreach ($req->breakRequests->sortBy('id') as $b) {
-                        $bIn = $b->requested_break_in ?? $b->break_in;
-                        $bOut = $b->requested_break_out ?? $b->break_out;
+                    $req->breakRequests
+                        ->sortBy('id')
+                        ->values()
+                        ->map(function ($b) use ($attendance, $baseDate): void {
+                            $bIn = $b->requested_break_in ?? $b->break_in;
+                            $bOut = $b->requested_break_out ?? $b->break_out;
 
-                        if ($bIn && $bOut) {
-                            $attendance->breakRecord()->create([
-                                'break_in' => Carbon::parse("{$baseDate} " . Carbon::parse($bIn)->format('H:i:s')),
-                                'break_out' => Carbon::parse("{$baseDate} " . Carbon::parse($bOut)->format('H:i:s')),
-                            ]);
-                        }
+                if ($bIn && $bOut) {
+
+                    $attendance->breakRecord()->create([
+                        'break_in' => Carbon::parse("{$baseDate} " . Carbon::parse($bIn)->format('H:i:s')),
+                        'break_out' => Carbon::parse("{$baseDate} " . Carbon::parse($bOut)->format('H:i:s')),
+                        ]);
                     }
-                }
+                })
+                ->all();
             }
+        }
+
 
             // 修正申請を「承認済み」へ更新
             $req->update([
@@ -153,7 +158,6 @@ class StampCorrectionController extends Controller
     private function mapApprovalStatus(?string $status): string
     {
         $this->syncAdminAuth();
-        
         return match ($status) {
             'pending', '承認待ち' => '承認待ち',
             'approved', '承認済み' => '承認済み',

@@ -1,46 +1,61 @@
 <?php
 
 namespace App\Http\Controllers\User;
+
+use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\AttendanceRequest;
 use Carbon\Carbon;
+use Carbon\CarbonPeriod;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use App\Http\Controllers\Controller;
+use Illuminate\View\View;
+
 class AttendanceController extends Controller
 {
-    //勤怠登録画面の表示
-    public function index()
+
+    /**
+     * Display the attendance register page.
+     */
+    public function index(): View
     {
         $user = Auth::guard('user')->user();
         $now = Carbon::now();
-        //曜日の日本語表記
+
         $week = ['日', '月', '火', '水', '木', '金', '土'];
-        $formattedDate = $now->format('Y-m-d').'('.$week[$now->dayOfWeek].')';
+        $formattedDate = $now->format('Y-m-d') . '(' . $week[$now->dayOfWeek] . ')';
         $formattedTime = $now->format('H:i');
+
         $attendance = Attendance::where('user_id', $user->id)
             ->whereDate('attendance_date', $now->toDateString())
             ->first();
+
         $user->attendance_status = $attendance ? $attendance->status : '勤務外';
+
         return view('user.attendance-register', compact('user', 'formattedDate', 'formattedTime'));
     }
 
-    //打刻処理(出勤・退勤・休憩入り・休憩終了)
-    public function store(Request $request)
+    /**
+     * Display the attendance list page.
+     */
+
+    public function store(Request $request): RedirectResponse
     {
         $user = Auth::guard('user')->user();
         $now = Carbon::now();
         $today = $now->toDateString();
-        $action = $request->input('action'); // 出勤・退勤・休憩入り・休憩終了のアクションを取得
-        //ここに打刻処理のロジックを実装
+        $action = $request->input('action');
 
-        DB::transaction(function () use ($user, $now, $today, $action) {
-            $attendance = Attendance::where('user_id', $user->id)->whereDate('attendance_date', $today)->first();
+        DB::transaction(function () use ($user, $now, $today, $action): void {
+            $attendance = Attendance::where('user_id', $user->id)
+                ->whereDate('attendance_date', $today)
+                ->first();
+
             switch ($action) {
-                // 出勤、一日一回
                 case 'clock_in':
-                    if(!$attendance) {
+                    if (!$attendance) {
                         Attendance::create([
                             'user_id' => $user->id,
                             'attendance_date' => $today,
@@ -54,14 +69,14 @@ class AttendanceController extends Controller
                         ]);
                     }
                     break;
-                    // 休憩入り
-                    case 'break_in':
-                        if($attendance && $attendance->status === '出勤中') {
-                            $attendance->update(['status' => '休憩中']);
-                            $attendance->breakRecord()->create(['break_in' => $now]);
-                        }
-                        break;
-                // 休憩終了
+
+                case 'break_in':
+                    if ($attendance && $attendance->status === '出勤中') {
+                        $attendance->update(['status' => '休憩中']);
+                        $attendance->breakRecord()->create(['break_in' => $now]);
+                    }
+                    break;
+
                 case 'break_out':
                     if ($attendance && $attendance->status === '休憩中') {
                         $attendance->update(['status' => '出勤中']);
@@ -86,97 +101,113 @@ class AttendanceController extends Controller
                     break;
             }
         });
+
         return redirect('/attendance');
     }
 
-    //勤怠一覧の表示
-    public function list(Request $request)
+    public function list(Request $request): View
     {
         $user = Auth::guard('user')->user();
+
         $week = ['日', '月', '火', '水', '木', '金', '土'];
-        //対象データがあればその月の一日、なければ今月の一日を取得
+
         $monthParam = $request->query('date');
         try {
-            $date = $monthParam ? Carbon::createFromFormat('Y-m', $monthParam)->startOfMonth() : Carbon::now()->startOfMonth();
+            $date = $monthParam
+                ? Carbon::createFromFormat('Y-m', (string) $monthParam)->startOfMonth()
+                : Carbon::now()->startOfMonth();
         } catch (\Exception $e) {
             $date = Carbon::now()->startOfMonth();
         }
+
         $previousMonth = $date->copy()->subMonth()->format('Y-m');
         $nextMonth = $date->copy()->addMonth()->format('Y-m');
+
         $startOfMonth = $date->copy()->startOfMonth()->toDateString();
         $endOfMonth = $date->copy()->endOfMonth()->toDateString();
 
-        //対象の勤務データを取得する
         $attendances = Attendance::with('breakRecord')
             ->where('user_id', $user->id)
             ->whereBetween('attendance_date', [$startOfMonth, $endOfMonth])
-            ->get()->keyBy(function ($item) {
-                return Carbon::parse($item->attendance_date)->toDateString();
-            });
-            //湯付きの勤務データを全て生成、勤務がない日は空白とする
-        $formattedAttendanceRecords = [];
+            ->get()
+            ->keyBy(fn ($item): string => Carbon::parse($item->attendance_date)->toDateString());
+
+        $period = collect();
         $currentDay = $date->copy()->startOfMonth();
         $lastDay = $date->copy()->endOfMonth();
-        while ($currentDay->lte($lastDay)) {
-            $dayKey = $currentDay->toDateString();
-            $attendance = $attendances->get($dayKey);
-            $clockInFormatted = '';
-            $clockOutFormatted = '';
-            $totalBreakFormatted = '';
-            $totalWorkFormatted = '';
-            if ($attendance) {
-                if ($attendance->clock_in) {
-                    $clockIn = Carbon::parse($attendance->clock_in);
-                    $clockInFormatted = $clockIn->format('H:i');
-                }
-                if ($attendance->clock_out) {
-                    $clockOut = Carbon::parse($attendance->clock_out);
-                    $clockOutFormatted = $clockOut->format('H:i');
-                }
-                //休憩時間の合計
-                $breakMinutes = 0;
-                foreach ($attendance->breakRecord as $break) {
-                    if ($break->break_in && $break->break_out) {
-                        $breakStart = Carbon::parse($break->break_in);
-                        $breakEnd = Carbon::parse($break->break_out);
-                        $breakMinutes += $breakStart->diffInMinutes($breakEnd);
-                    }
-                }
-                if ($breakMinutes > 0) {
-                    $totalBreakFormatted = sprintf('%02d:%02d', intdiv($breakMinutes, 60), $breakMinutes % 60);
-                }
-                //勤務時間の合計
-                if ($attendance->clock_in && $attendance->clock_out) {
-                    $workMinutes = max(
-                        0,
-                        Carbon::parse($attendance->clock_in)->diffInMinutes(Carbon::parse($attendance->clock_out)) - $breakMinutes
-                    );
-                    $totalWorkFormatted = sprintf('%02d:%02d', intdiv($workMinutes, 60), $workMinutes % 60);
-                }
+
+
+        $formattedAttendanceRecords = collect(CarbonPeriod::create($startOfMonth, $endOfMonth))
+            ->map(function (Carbon $day) use ($attendances, $week) {
+                $dayKey = $day->toDateString();
+                $attendance = $attendances->get($dayKey);
+
+                $attendance = $attendances->get($dayKey);
+
+            if (!$attendance) {
+                return [
+                    'id' => null,
+                    'date' => $day->format('m/d') . '(' . $week[$day->dayOfWeek] . ')',
+                    'clock_in' => '',
+                    'clock_out' => '',
+                    'total_break_time' => '',
+                    'total_time' => '',
+                ];
             }
-            $formattedAttendanceRecords[] = [
-                'id' => $attendance?->id,
-                'date' => $currentDay->format('m/d') . '(' . $week[$currentDay->dayOfWeek] . ')',
+
+            $clockInFormatted = $attendance->clock_in
+                ? Carbon::parse($attendance->clock_in)->format('H:i')
+                : '';
+
+            $clockOutFormatted = $attendance->clock_out
+                ? Carbon::parse($attendance->clock_out)->format('H:i')
+                : '';
+
+            $breakMinutes = $attendance->breakRecord
+                ->filter(fn ($b): bool => !is_null($b->break_in) && !is_null($b->break_out))
+                ->map(fn ($b): int => Carbon::parse($b->break_in)->diffInMinutes(Carbon::parse($b->break_out)))
+                ->sum();
+
+            $totalBreakFormatted = $breakMinutes > 0
+                ? sprintf('%02d:%02d', intdiv($breakMinutes, 60), $breakMinutes % 60)
+                : '';
+
+            $totalWorkFormatted = '';
+            if ($attendance->clock_in && $attendance->clock_out) {
+                $workMinutes = max(
+                    0,
+                    Carbon::parse($attendance->clock_in)->diffInMinutes(Carbon::parse($attendance->clock_out)) - $breakMinutes
+                );
+
+                $totalWorkFormatted = sprintf('%02d:%02d', intdiv($workMinutes, 60), $workMinutes % 60);
+            }
+
+            return [
+                'id' => $attendance->id,
+                'date' => $day->format('m/d') . '(' . $week[$day->dayOfWeek] . ')',
                 'clock_in' => $clockInFormatted,
                 'clock_out' => $clockOutFormatted,
                 'total_break_time' => $totalBreakFormatted,
                 'total_time' => $totalWorkFormatted,
             ];
-            $currentDay->addDay();
-        }
+        })->values()->all();
+
         return view('user.user-attendance-list', compact(
             'date',
             'previousMonth',
             'nextMonth',
-            'formattedAttendanceRecords',
+            'formattedAttendanceRecords'
         ));
     }
 
-    //勤怠詳細画面への遷移
-    public function show($id)
+    public function show(int|string $id): View
     {
         $user = Auth::guard('user')->user();
-        $attendance = Attendance::with('breakRecord')->where('user_id', $user->id)->findOrFail($id);
+
+        $attendance = Attendance::with('breakRecord')
+            ->where('user_id', $user->id)
+            ->findOrFail($id);
+
         $latestRequest = AttendanceRequest::where('attendance_id', $attendance->id)
             ->where('user_id', $user->id)
             ->where('status', 'pending')
@@ -186,7 +217,6 @@ class AttendanceController extends Controller
         $clockIn = $latestRequest?->requested_clock_in ?? $attendance->clock_in;
         $clockOut = $latestRequest?->requested_clock_out ?? $attendance->clock_out;
 
-        //詳細に必要なデータ
         $data = [
             'id' => $attendance->id,
             'application' => $latestRequest,
@@ -195,7 +225,7 @@ class AttendanceController extends Controller
             'clock_in' => $clockIn ? Carbon::parse($clockIn)->format('H:i') : '',
             'clock_out' => $clockOut ? Carbon::parse($clockOut)->format('H:i') : '',
             'comment' => data_get($latestRequest, 'comment', ''),
-            'breaks' => $attendance->breakRecord->map(function ($b) {
+            'breaks' => $attendance->breakRecord->map(function ($b): array {
                 return [
                     'break_in' => $b?->break_in ? Carbon::parse($b->break_in)->format('H:i') : '',
                     'break_out' => $b?->break_out ? Carbon::parse($b->break_out)->format('H:i') : '',

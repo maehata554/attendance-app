@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StampCorrectionRequest;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
 use Carbon\CarbonPeriod;
 use App\Models\Attendance;
 use Illuminate\Http\Request;
@@ -19,13 +21,10 @@ class CheckController extends Controller
         $adminUser = Auth::guard('admin')->user();
 
         if ($adminUser) {
-            if (!Auth::guard('web')->check() || Auth::guard('web')->id() !== $adminUser->id) {
-                Auth::guard('web')->login($adminUser);
-            }
             $adminUser->admin_status = true;
         }
     }
-    public function index()
+    public function index(): View
     {
         $this->syncAdminAuth();
         // ここに申請一覧を取得する処理を実装
@@ -46,33 +45,33 @@ class CheckController extends Controller
         $attendanceRecords = Attendance::with('breakRecord')->whereDate('attendance_date', $targetDateString)->get()->keyBy('user_id');
 
         //勤怠レコードに勤怠時間・休憩時間を表示
-        foreach ($attendanceRecords as $attendance) {
-            $breakMinutes = 0;
-            foreach ($attendance->breakRecord as $break) {
-                if ($break->break_in && $break->break_out) {
-                    $breakStart = Carbon::parse($break->break_in);
-                    $breakEnd = Carbon::parse($break->break_out);
-                    $breakMinutes += $breakStart->diffInMinutes($breakEnd);
-                }
-            }
-            $attendance->total_break_minutes = $breakMinutes;
-            $attendance->total_break_formatted = $breakMinutes > 0 ? sprintf('%02d:%02d', intdiv($breakMinutes, 60), $breakMinutes % 60) : '';
-            $attendance->total_break_time = $breakMinutes > 0 ? sprintf('%02d:%02d:00', intdiv($breakMinutes, 60), $breakMinutes % 60) : null;
+        $attendanceRecords = $attendanceRecords->map(
+            function (Attendance $attendance): Attendance {
+                $breakMinutes = $attendance->breakRecord
+                    ->filter(fn($b): bool => !is_null($b->break_in) && !is_null($b->break_out))
+                    ->map(fn($b): int => Carbon::parse($b->break_in)->diffInMinutes(Carbon::parse($b->break_out)))
+                    ->sum();
 
-            if ($attendance->clock_in && $attendance->clock_out) {
-                $workMinutes = max(
-                    0,
-                    Carbon::parse($attendance->clock_in)->diffInMinutes(Carbon::parse($attendance->clock_out)) - $breakMinutes
-                );
-                $attendance->total_work_minutes = $workMinutes;
-                $attendance->total_work_formatted = sprintf('%d:%02d', intdiv($workMinutes, 60), $workMinutes % 60);
-                $attendance->total_time = sprintf('%02d:%02d:00', intdiv($workMinutes, 60), $workMinutes % 60);
-            } else {
-                $attendance->total_work_minutes = null;
-                $attendance->total_work_formatted = '';
-                $attendance->total_time = null;
+                $attendance->total_break_minutes = $breakMinutes;
+                $attendance->total_break_formatted = $breakMinutes > 0 ? sprintf('%02d:%02d', intdiv($breakMinutes, 60), $breakMinutes % 60) : '';
+                $attendance->total_break_time = $breakMinutes > 0 ? sprintf('%02d:%02d:00', intdiv($breakMinutes, 60), $breakMinutes % 60) : null;
+
+                if ($attendance->clock_in && $attendance->clock_out) {
+                    $workMinutes = max(
+                        0,
+                        Carbon::parse($attendance->clock_in)->diffInMinutes(Carbon::parse($attendance->clock_out)) - $breakMinutes
+                    );
+                    $attendance->total_work_minutes = $workMinutes;
+                    $attendance->total_work_formatted = sprintf('%d:%02d', intdiv($workMinutes, 60), $workMinutes % 60);
+                    $attendance->total_time = sprintf('%02d:%02d:00', intdiv($workMinutes, 60), $workMinutes % 60);
+                } else {
+                    $attendance->total_work_minutes = null;
+                    $attendance->total_work_formatted = '';
+                    $attendance->total_time = null;
+                }
+                return $attendance;
             }
-        }
+        );
         return view(
             'admin.admin-attendance-list',
             compact(
@@ -85,7 +84,7 @@ class CheckController extends Controller
         );
     }
     //詳細の表示
-    public function show($id)
+    public function show(int|string $id): View
     {
         $this->syncAdminAuth();
         $attendance = Attendance::with(['user', 'breakRecord'])->findOrFail($id);
@@ -112,7 +111,7 @@ class CheckController extends Controller
         return view('admin.admin-detail', compact('attendance', 'user', 'attendanceRecord'));
     }
 
-    public function update(StampCorrectionRequest $request, Attendance|int|string $attendance)
+    public function update(StampCorrectionRequest $request, Attendance|int|string $attendance): RedirectResponse
     {
         $this->syncAdminAuth();
         if (!$attendance instanceof Attendance) {
@@ -166,7 +165,7 @@ class CheckController extends Controller
     }
 
     //スタッフ一覧
-    public function staffList()
+    public function staffList(): View
     {
         $this->syncAdminAuth();
         $users = User::orderBy('id')->get();
@@ -197,7 +196,7 @@ class CheckController extends Controller
     }
 
     // スタッフの月次勤怠
-    public function staffAttendanceList(Request $request, $id)
+    public function staffAttendanceList(Request $request, $id): View
     {
         $this->syncAdminAuth();
 
@@ -230,46 +229,51 @@ class CheckController extends Controller
             });
 
         // 1日〜末日まで各日の表示データを組み立てる
-        $formattedAttendanceRecords = [];
-        foreach (CarbonPeriod::create($startOfMonth, $endOfMonth) as $day) {
-            $dateKey = $day->toDateString();
-            $attendance = $attendances->get($dateKey);
+        $formattedAttendanceRecords = collect(CarbonPeriod::create($startOfMonth, $endOfMonth))
+            ->map(
+                function (Carbon $day) use ($attendances): array {
+                    $dateKey = $day->toDateString();
+                    $attendance = $attendances->get($dateKey);
 
-            if (! $attendance) {
-                $formattedAttendanceRecords[] = [
-                    'id' => null,
-                    'date' => $day->format('Y/m/d'),
-                    'clock_in' => '',
-                    'clock_out' => '',
-                    'total_break_time' => null,
-                    'total_time' => null,
-                ];
-                continue;
-            }
+                    if (!$attendance) {
+                        return [
+                            'id' => null,
+                            'date' => $day->format('Y/m/d'),
+                            'clock_in' => '',
+                            'clock_out' => '',
+                            'total_break_time' => null,
+                            'total_time' => null,
+                        ];
+                    }
+                $breakMinutes = $this->calcBreakMinutes($attendance);
+                $totalBreakTime = $breakMinutes > 0 ? $this->minutesToTimeString($breakMinutes) : null;
 
-            $breakMinutes = $this->calcBreakMinutes($attendance);
-            $totalBreakTime = $breakMinutes > 0 ? $this->minutesToTimeString($breakMinutes) : null;
+                $totalTime = null;
+                if ($attendance->clock_in && $attendance->clock_out) {
+                    $workMinutes = max(
+                        0,
+                        Carbon::parse($attendance->clock_in)->diffInMinutes(Carbon::parse($attendance->clock_out)) - $breakMinutes
+                    );
 
-            $totalTime = null;
-            if ($attendance->clock_in && $attendance->clock_out) {
-                $workMinutes = max(
-                    0,
-                    Carbon::parse($attendance->clock_in)->diffInMinutes(Carbon::parse($attendance->clock_out)) - $breakMinutes
-                );
-                if ($workMinutes > 0) {
-                    $totalTime = $this->minutesToTimeString($workMinutes);
+                    if ($workMinutes > 0) {
+                        $totalTime = $this->minutesToTimeString($workMinutes);
+                    }
                 }
-            }
+                    return [
+                        'id' => $attendance->id,
+                        'date' => $day->format('Y/m/d'),
+                        'clock_in' => $attendance->clock_in ? Carbon::parse($attendance->clock_in)->format('H:i') : '',
+                        'clock_out' => $attendance->clock_out ? Carbon::parse($attendance->clock_out)->format('H:i') : '',
+                        'total_break_time' => $totalBreakTime,
+                        'total_time' => $totalTime,
+                    ];
+                }
+            )
+            ->values()
+            ->all();
 
-            $formattedAttendanceRecords[] = [
-                'id' => $attendance->id,
-                'date' => $day->format('Y/m/d'),
-                'clock_in' => $attendance->clock_in ? Carbon::parse($attendance->clock_in)->format('H:i') : '',
-                'clock_out' => $attendance->clock_out ? Carbon::parse($attendance->clock_out)->format('H:i') : '',
-                'total_break_time' => $totalBreakTime,
-                'total_time' => $totalTime,
-            ];
-        }
+
+
 
         return view('admin.staff-attendance-list', [
             'user' => $user,

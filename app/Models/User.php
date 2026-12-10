@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class User extends Authenticatable
 {
@@ -23,12 +24,12 @@ class User extends Authenticatable
         'password',
     ];
     //一人のユーザーは複数の勤怠を持つ
-    public function attendances()
+    public function attendances(): HasMany
     {
         return $this->hasMany(Attendance::class);
     }
     //一人のユーザーは複数の勤怠修正申請を持つ
-    public function attendanceRequests()
+    public function attendanceRequests(): HasMany
     {
         return $this->hasMany(AttendanceRequest::class);
     }
