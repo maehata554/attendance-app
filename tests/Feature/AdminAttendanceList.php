@@ -3,18 +3,18 @@
 namespace Tests\Feature;
 
 use App\Models\Admin;
-use App\Models\User;
 use App\Models\Attendance;
 use App\Models\BreakRecord;
-use Illuminate\Support\Facades\Hash;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class AdminAttendancelist extends TestCase
 {
     use RefreshDatabase;
+
     /**
      * A basic feature test example.
      */

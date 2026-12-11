@@ -12,6 +12,7 @@ use Tests\TestCase;
 class AttendanceListTest extends TestCase
 {
     use RefreshDatabase;
+
     /**
      * A basic unit test example.
      */

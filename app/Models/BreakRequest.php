@@ -1,8 +1,7 @@
 <?php
 
 namespace App\Models;
-use App\Models\BreakRecord;
-use App\Models\AttendanceRequest;
+
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -32,12 +31,12 @@ class BreakRequest extends Model
         'break_out' => 'datetime',
     ];
 
-    public function breakRecord():BelongsTo
+    public function breakRecord(): BelongsTo
     {
         return $this->belongsTo(BreakRecord::class);
     }
 
-    public function attendanceRequest():BelongsTo
+    public function attendanceRequest(): BelongsTo
     {
         return $this->belongsTo(AttendanceRequest::class);
     }

@@ -2,19 +2,20 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use App\Models\User;
 use App\Models\Admin;
 use App\Models\Attendance;
 use App\Models\AttendanceRequest;
 use App\Models\BreakRecord;
-use Illuminate\Support\Facades\Hash;
+use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class AttendanceCorrectionRequest extends TestCase
 {
     use RefreshDatabase;
+
     /**
      * A basic feature test example.
      */
@@ -75,10 +76,10 @@ class AttendanceCorrectionRequest extends TestCase
         $this->loginUser($user);
 
         // 2. 勤怠詳細ページを開く
-        $this->get('/attendance/detail/' . $attendance->id)->assertStatus(200);
+        $this->get('/attendance/detail/'.$attendance->id)->assertStatus(200);
 
         // 3. 出勤時間を退勤時間より後に設定する / 4. 保存処理をする
-        $response = $this->followingRedirects()->post('/attendance/' . $attendance->id, [
+        $response = $this->followingRedirects()->post('/attendance/'.$attendance->id, [
             'new_clock_in' => '19:00',
             'new_clock_out' => '18:00',
             'new_break_in' => ['12:00'],
@@ -102,10 +103,10 @@ class AttendanceCorrectionRequest extends TestCase
         $this->loginUser($user);
 
         // 2. 勤怠詳細ページを開く
-        $this->get('/attendance/detail/' . $attendance->id)->assertStatus(200);
+        $this->get('/attendance/detail/'.$attendance->id)->assertStatus(200);
 
         // 3. 休憩開始時間を退勤時間より後に設定する / 4. 保存処理をする
-        $response = $this->followingRedirects()->post('/attendance/' . $attendance->id, [
+        $response = $this->followingRedirects()->post('/attendance/'.$attendance->id, [
             'new_clock_in' => '09:00',
             'new_clock_out' => '18:00',
             'new_break_in' => ['18:30'],
@@ -129,10 +130,10 @@ class AttendanceCorrectionRequest extends TestCase
         $this->loginUser($user);
 
         // 2. 勤怠詳細ページを開く
-        $this->get('/attendance/detail/' . $attendance->id)->assertStatus(200);
+        $this->get('/attendance/detail/'.$attendance->id)->assertStatus(200);
 
         // 3. 休憩終了時間を退勤時間より後に設定する / 4. 保存処理をする
-        $response = $this->followingRedirects()->post('/attendance/' . $attendance->id, [
+        $response = $this->followingRedirects()->post('/attendance/'.$attendance->id, [
             'new_clock_in' => '09:00',
             'new_clock_out' => '18:00',
             'new_break_in' => ['12:00'],
@@ -156,10 +157,10 @@ class AttendanceCorrectionRequest extends TestCase
         $this->loginUser($user);
 
         // 2. 勤怠詳細ページを開く
-        $this->get('/attendance/detail/' . $attendance->id)->assertStatus(200);
+        $this->get('/attendance/detail/'.$attendance->id)->assertStatus(200);
 
         // 3. 備考欄を未入力のまま保存処理をする
-        $response = $this->followingRedirects()->post('/attendance/' . $attendance->id, [
+        $response = $this->followingRedirects()->post('/attendance/'.$attendance->id, [
             'new_clock_in' => '09:30',
             'new_clock_out' => '18:00',
             'new_break_in' => ['12:00'],
@@ -189,8 +190,8 @@ class AttendanceCorrectionRequest extends TestCase
         $this->loginUser($user);
 
         // 2. 勤怠詳細を修正し保存処理をする
-        $this->get('/attendance/detail/' . $attendance->id)->assertStatus(200);
-        $this->post('/attendance/' . $attendance->id, [
+        $this->get('/attendance/detail/'.$attendance->id)->assertStatus(200);
+        $this->post('/attendance/'.$attendance->id, [
             'new_clock_in' => '08:45',
             'new_clock_out' => '17:45',
             'new_break_in' => ['12:00'],
@@ -211,7 +212,7 @@ class AttendanceCorrectionRequest extends TestCase
 
         $attendanceRequest = AttendanceRequest::where('attendance_id', $attendance->id)->firstOrFail();
 
-        $approveScreen = $this->get('/stamp_correction_request/approve/' . $attendanceRequest->id);
+        $approveScreen = $this->get('/stamp_correction_request/approve/'.$attendanceRequest->id);
         $approveScreen->assertStatus(200);
         $approveScreen->assertSee('申請 太郎');
         $approveScreen->assertSee('08:45');
@@ -245,13 +246,13 @@ class AttendanceCorrectionRequest extends TestCase
         $this->loginUser($user);
 
         // 2. 勤怠詳細を修正し保存処理をする（2件申請）
-        $this->post('/attendance/' . $attendance1->id, [
+        $this->post('/attendance/'.$attendance1->id, [
             'new_clock_in' => '09:10',
             'new_clock_out' => '18:00',
             'comment' => '1件目の申請理由',
         ])->assertRedirect(route('attendance.request.list'));
 
-        $this->post('/attendance/' . $attendance2->id, [
+        $this->post('/attendance/'.$attendance2->id, [
             'new_clock_in' => '09:20',
             'new_clock_out' => '18:00',
             'comment' => '2件目の申請理由',
@@ -283,7 +284,7 @@ class AttendanceCorrectionRequest extends TestCase
         $this->loginUser($user);
 
         // 2. 勤怠詳細を修正し保存処理をする
-        $this->post('/attendance/' . $attendance->id, [
+        $this->post('/attendance/'.$attendance->id, [
             'new_clock_in' => '09:05',
             'new_clock_out' => '18:05',
             'new_break_in' => ['12:00'],
@@ -296,7 +297,7 @@ class AttendanceCorrectionRequest extends TestCase
         // 管理者が承認処理を実行
         $this->post('/logout');
         $this->adminLogin($admin);
-        $this->post('/stamp_correction_request/approve/' . $attendanceRequest->id)
+        $this->post('/stamp_correction_request/approve/'.$attendanceRequest->id)
             ->assertRedirect(route('attendance.request.list'));
 
         $this->post('/admin/logout');
@@ -322,7 +323,7 @@ class AttendanceCorrectionRequest extends TestCase
         $this->loginUser($user);
 
         // 2. 勤怠詳細を修正し保存処理をする
-        $this->post('/attendance/' . $attendance->id, [
+        $this->post('/attendance/'.$attendance->id, [
             'new_clock_in' => '09:00',
             'new_clock_out' => '18:30',
             'new_break_in' => ['12:00'],
@@ -335,13 +336,13 @@ class AttendanceCorrectionRequest extends TestCase
         // 3. 申請一覧画面を開く
         $listResponse = $this->get('/stamp_correction_request/list');
         $listResponse->assertStatus(200);
-        $listResponse->assertSee(url('/application/' . $attendanceRequest->id), false);
+        $listResponse->assertSee(url('/application/'.$attendanceRequest->id), false);
 
         // 4. 「詳細」ボタンを押す（/application/{id} 経由で勤怠詳細画面へ遷移）
-        $redirectResponse = $this->get('/application/' . $attendanceRequest->id);
+        $redirectResponse = $this->get('/application/'.$attendanceRequest->id);
         $redirectResponse->assertRedirect(route('attendance.detail', ['id' => $attendance->id]));
 
-        $detailResponse = $this->get('/attendance/detail/' . $attendance->id);
+        $detailResponse = $this->get('/attendance/detail/'.$attendance->id);
         $detailResponse->assertStatus(200);
         $detailResponse->assertSee('勤怠詳細');
         $detailResponse->assertSee('詳細遷移 ユーザー');

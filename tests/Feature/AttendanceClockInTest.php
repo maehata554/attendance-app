@@ -2,16 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Models\Attendance;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use App\Models\User;
-use App\Models\Attendance;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class AttendanceClockInTest extends TestCase
 {
     use RefreshDatabase;
+
     /**
      * A basic feature test example.
      */
@@ -21,6 +22,7 @@ class AttendanceClockInTest extends TestCase
 
         $response->assertStatus(200);
     }
+
     private function loginUser(User $user, string $password = 'password123'): void
     {
         $this->get('/login')->assertStatus(200);

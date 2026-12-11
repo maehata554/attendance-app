@@ -2,20 +2,20 @@
 
 namespace Tests\Feature;
 
-use Carbon\Carbon;
-use Illuminate\Support\Facades\Hash;
 use App\Models\Admin;
-use App\Models\User;
 use App\Models\Attendance;
-use App\Models\BreakRecord;
 use App\Models\AttendanceRequest;
+use App\Models\BreakRecord;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class AdminApplicationList extends TestCase
 {
     use RefreshDatabase;
+
     /**
      * A basic feature test example.
      */
@@ -76,7 +76,7 @@ class AdminApplicationList extends TestCase
 
     private function extractTabHtml(string $html, string $tabId): string
     {
-        $pattern = '/<div class="tab__content" id="' . preg_quote($tabId, '/') . '">(.*?)<\/div>\s*(?:<div class="tab__content"|<\/div>)/s';
+        $pattern = '/<div class="tab__content" id="'.preg_quote($tabId, '/').'">(.*?)<\/div>\s*(?:<div class="tab__content"|<\/div>)/s';
 
         if (preg_match($pattern, $html, $matches)) {
             return $matches[1];
@@ -134,11 +134,11 @@ class AdminApplicationList extends TestCase
         $this->assertStringContainsString('承認待ち', $pendingTabHtml);
         $this->assertStringContainsString('申請ユーザー A', $pendingTabHtml);
         $this->assertStringContainsString('ユーザーAの未承認申請', $pendingTabHtml);
-        $this->assertStringContainsString(url('/stamp_correction_request/approve/' . $pendingA->id), $pendingTabHtml);
+        $this->assertStringContainsString(url('/stamp_correction_request/approve/'.$pendingA->id), $pendingTabHtml);
 
         $this->assertStringContainsString('申請ユーザー B', $pendingTabHtml);
         $this->assertStringContainsString('ユーザーBの未承認申請', $pendingTabHtml);
-        $this->assertStringContainsString(url('/stamp_correction_request/approve/' . $pendingB->id), $pendingTabHtml);
+        $this->assertStringContainsString(url('/stamp_correction_request/approve/'.$pendingB->id), $pendingTabHtml);
 
         $this->assertStringNotContainsString('ユーザーAの承認済み申請', $pendingTabHtml);
         $this->assertNotNull($approvedC);
@@ -192,11 +192,11 @@ class AdminApplicationList extends TestCase
         $this->assertStringContainsString('承認済み', $approvedTabHtml);
         $this->assertStringContainsString('承認ユーザー A', $approvedTabHtml);
         $this->assertStringContainsString('ユーザーAの承認済み理由', $approvedTabHtml);
-        $this->assertStringContainsString(url('/stamp_correction_request/approve/' . $approvedA->id), $approvedTabHtml);
+        $this->assertStringContainsString(url('/stamp_correction_request/approve/'.$approvedA->id), $approvedTabHtml);
 
         $this->assertStringContainsString('承認ユーザー B', $approvedTabHtml);
         $this->assertStringContainsString('ユーザーBの承認済み理由', $approvedTabHtml);
-        $this->assertStringContainsString(url('/stamp_correction_request/approve/' . $approvedB->id), $approvedTabHtml);
+        $this->assertStringContainsString(url('/stamp_correction_request/approve/'.$approvedB->id), $approvedTabHtml);
 
         $this->assertStringNotContainsString('ユーザーAの承認待ち理由', $approvedTabHtml);
     }

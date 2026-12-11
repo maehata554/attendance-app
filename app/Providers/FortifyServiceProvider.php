@@ -34,7 +34,7 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::updateUserPasswordsUsing(UpdateUserPassword::class);
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::redirectUserForTwoFactorAuthenticationUsing(RedirectIfTwoFactorAuthenticatable::class);
-        //Fortifyが標準で登録する /login、/register などを止める
+        // Fortifyが標準で登録する /login、/register などを止める
         Fortify::ignoreRoutes();
 
         RateLimiter::for('login', function (Request $request) {

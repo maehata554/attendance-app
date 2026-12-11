@@ -1,10 +1,9 @@
 <?php
 
 namespace Database\Factories;
+
 use App\Models\AttendanceRequest;
 use Illuminate\Database\Eloquent\Factories\Factory;
-
-
 
 class AttendanceRequestFactory extends Factory
 {
@@ -13,7 +12,6 @@ class AttendanceRequestFactory extends Factory
      *
      * @return array<string, mixed>
      */
-
     protected $model = AttendanceRequest::class;
 
     public function definition(): array

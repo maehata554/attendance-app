@@ -2,16 +2,17 @@
 
 namespace Tests\Unit;
 
+use App\Http\Requests\AttendanceRequestStoreRequest;
+use App\Http\Requests\BreakRequestStoreRequest;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Validator;
-use App\Http\Requests\AttendanceRequestStoreRequest;
-use App\Http\Requests\BreakRequestStoreRequest;
 use Tests\TestCase;
 
 class DetailValidation extends TestCase
 {
     use RefreshDatabase;
+
     /**
      * A basic unit test example.
      */
@@ -22,7 +23,7 @@ class DetailValidation extends TestCase
 
     public function test_出勤時間が退勤時間以降の場合に勤怠修正リクエストのバリデーションエラーになる(): void
     {
-        $request = new AttendanceRequestStoreRequest();
+        $request = new AttendanceRequestStoreRequest;
         $data = [
             'new_clock_in' => '19:00',
             'new_clock_out' => '18:00',
@@ -39,7 +40,7 @@ class DetailValidation extends TestCase
 
     public function test_休憩開始や休憩終了が勤務時間外の場合に休憩リクエストのバリデーションエラーになる(): void
     {
-        $request = new BreakRequestStoreRequest();
+        $request = new BreakRequestStoreRequest;
         $data = [
             'new_clock_in' => '09:00',
             'new_clock_out' => '18:00',
@@ -57,7 +58,7 @@ class DetailValidation extends TestCase
 
     public function test_備考が空の場合に勤怠修正リクエストで備考必須エラーになる(): void
     {
-        $request = new AttendanceRequestStoreRequest();
+        $request = new AttendanceRequestStoreRequest;
         $data = [
             'new_clock_in' => '09:00',
             'new_clock_out' => '18:00',
@@ -72,7 +73,7 @@ class DetailValidation extends TestCase
 
     public function test_申請ステータスが承認待ちと承認済みに正しくマッピングされる(): void
     {
-        $map = fn(?string $status): string => match ($status) {
+        $map = fn (?string $status): string => match ($status) {
             'pending', '承認待ち' => '承認待ち',
             'approved', '承認済み' => '承認済み',
             default => $status ?? '承認待ち',

@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Models;
+
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,17 +25,19 @@ class Attendance extends Model
         'clock_out' => 'datetime',
     ];
 
-    public function user():BelongsTo
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
-    //一つの勤怠は複数の勤怠修正申請を持つ
-    public function attendanceRequests():HasMany
+
+    // 一つの勤怠は複数の勤怠修正申請を持つ
+    public function attendanceRequests(): HasMany
     {
         return $this->hasMany(AttendanceRequest::class);
     }
-    //一つの勤怠は複数の休憩記録を持つ
-    public function breakRecord():HasMany
+
+    // 一つの勤怠は複数の休憩記録を持つ
+    public function breakRecord(): HasMany
     {
         return $this->hasMany(BreakRecord::class);
     }

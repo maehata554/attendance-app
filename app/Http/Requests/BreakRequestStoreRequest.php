@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Carbon\Carbon;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -19,7 +20,7 @@ class BreakRequestStoreRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
@@ -30,6 +31,7 @@ class BreakRequestStoreRequest extends FormRequest
             'new_break_out.*' => ['nullable', 'date_format:H:i'],
         ];
     }
+
     public function messages(): array
     {
         return [
@@ -41,21 +43,21 @@ class BreakRequestStoreRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-            if (!$this->filled('new_clock_in') || !$this->filled('new_clock_out')) {
-                    return;
+            if (! $this->filled('new_clock_in') || ! $this->filled('new_clock_out')) {
+                return;
             }
             try {
                 $clockIn = Carbon::createFromFormat('H:i', $this->input('new_clock_in'));
                 $clockOut = Carbon::createFromFormat('H:i', $this->input('new_clock_out'));
             } catch (\Exception $e) {
-                    return;
+                return;
             }
 
             $breakIns = $this->input('new_break_in', []);
             $breakOuts = $this->input('new_break_out', []);
             $count = max(count($breakIns), count($breakOuts));
 
-        //追加の空欄
+            // 追加の空欄
             for ($i = 0; $i < $count; $i++) {
                 $inStr = $breakIns[$i] ?? null;
                 $outStr = $breakOuts[$i] ?? null;
@@ -65,6 +67,7 @@ class BreakRequestStoreRequest extends FormRequest
                 }
                 if (blank($inStr) || blank($outStr)) {
                     $validator->errors()->add("new_break_in.{$i}", '休憩時間が不適切な値です');
+
                     continue;
                 }
                 try {
@@ -74,12 +77,13 @@ class BreakRequestStoreRequest extends FormRequest
                     continue;
                 }
 
-                //休憩開始が出勤より前、もしくは退勤より後の場合
+                // 休憩開始が出勤より前、もしくは退勤より後の場合
                 if ($breakIn->lt($clockIn) || $breakIn->gt($clockOut)) {
                     $validator->errors()->add("new_break_in.{$i}", '休憩開始時間が不適切な値です');
+
                     continue;
                 }
-                //休憩終了が出勤より前、もしくは退勤より後の場合
+                // 休憩終了が出勤より前、もしくは退勤より後の場合
                 if ($breakOut->gt($clockOut) || $breakOut->lt($clockIn)) {
                     $validator->errors()->add("new_break_out.{$i}", '休憩終了時間が不適切な値です');
                 }

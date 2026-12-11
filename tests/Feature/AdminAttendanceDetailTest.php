@@ -2,18 +2,19 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Hash;
-use Carbon\Carbon;
-use Tests\TestCase;
 use App\Models\Admin;
-use App\Models\User;
 use App\Models\Attendance;
 use App\Models\BreakRecord;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
 
 class AdminAttendanceDetailTest extends TestCase
 {
     use RefreshDatabase;
+
     /**
      * A basic feature test example.
      */
@@ -75,7 +76,7 @@ class AdminAttendanceDetailTest extends TestCase
         $attendance = $this->createAttendance($user);
 
         // 2. 勤怠詳細ページを開く
-        $response = $this->get('/admin/attendance/' . $attendance->id);
+        $response = $this->get('/admin/attendance/'.$attendance->id);
 
         $response->assertStatus(200);
         $response->assertSee('勤怠詳細');
@@ -106,10 +107,10 @@ class AdminAttendanceDetailTest extends TestCase
         $attendance = $this->createAttendance($user);
 
         // 2. 勤怠詳細ページを開く
-        $this->get('/admin/attendance/' . $attendance->id)->assertStatus(200);
+        $this->get('/admin/attendance/'.$attendance->id)->assertStatus(200);
 
         // 3. 出勤時間を退勤時間より後に設定する / 4. 保存処理をする
-        $response = $this->followingRedirects()->post('/admin/attendance/' . $attendance->id, [
+        $response = $this->followingRedirects()->post('/admin/attendance/'.$attendance->id, [
             'new_clock_in' => '19:00',
             'new_clock_out' => '18:00',
             'new_break_in' => ['12:00'],
@@ -139,10 +140,10 @@ class AdminAttendanceDetailTest extends TestCase
         $attendance = $this->createAttendance($user);
 
         // 2. 勤怠詳細ページを開く
-        $this->get('/admin/attendance/' . $attendance->id)->assertStatus(200);
+        $this->get('/admin/attendance/'.$attendance->id)->assertStatus(200);
 
         // 3. 休憩開始時間を退勤時間より後に設定する / 4. 保存処理をする
-        $response = $this->followingRedirects()->post('/admin/attendance/' . $attendance->id, [
+        $response = $this->followingRedirects()->post('/admin/attendance/'.$attendance->id, [
             'new_clock_in' => '09:00',
             'new_clock_out' => '18:00',
             'new_break_in' => ['18:30'],
@@ -172,10 +173,10 @@ class AdminAttendanceDetailTest extends TestCase
         $attendance = $this->createAttendance($user);
 
         // 2. 勤怠詳細ページを開く
-        $this->get('/admin/attendance/' . $attendance->id)->assertStatus(200);
+        $this->get('/admin/attendance/'.$attendance->id)->assertStatus(200);
 
         // 3. 休憩終了時間を退勤時間より後に設定する / 4. 保存処理をする
-        $response = $this->followingRedirects()->post('/admin/attendance/' . $attendance->id, [
+        $response = $this->followingRedirects()->post('/admin/attendance/'.$attendance->id, [
             'new_clock_in' => '09:00',
             'new_clock_out' => '18:00',
             'new_break_in' => ['12:00'],
@@ -205,10 +206,10 @@ class AdminAttendanceDetailTest extends TestCase
         $attendance = $this->createAttendance($user);
 
         // 2. 勤怠詳細ページを開く
-        $this->get('/admin/attendance/' . $attendance->id)->assertStatus(200);
+        $this->get('/admin/attendance/'.$attendance->id)->assertStatus(200);
 
         // 3. 備考欄を未入力のまま保存処理をする
-        $response = $this->followingRedirects()->post('/admin/attendance/' . $attendance->id, [
+        $response = $this->followingRedirects()->post('/admin/attendance/'.$attendance->id, [
             'new_clock_in' => '09:30',
             'new_clock_out' => '18:00',
             'new_break_in' => ['12:00'],

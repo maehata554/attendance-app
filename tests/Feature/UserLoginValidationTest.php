@@ -1,6 +1,7 @@
 <?php
 
 namespace Tests\Feature;
+
 use App\Models\Admin;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -10,11 +11,11 @@ use Tests\TestCase;
 class UserLoginValidationTest extends TestCase
 {
     use RefreshDatabase;
+
     /**
      * A basic feature test example.
      */
-
-    private function test_UserRegister(): User
+    private function test_user_register(): User
     {
         return User::factory()->create([
             'name' => '一般 ユーザー',
@@ -22,8 +23,9 @@ class UserLoginValidationTest extends TestCase
             'password' => Hash::make('password123'),
         ]);
     }
-    //一般ユーザーのログインテスト
-    private function test_adminRegister(): Admin
+
+    // 一般ユーザーのログインテスト
+    private function test_admin_register(): Admin
     {
         return Admin::create([
             'name' => '管理 ユーザー',
@@ -34,7 +36,7 @@ class UserLoginValidationTest extends TestCase
 
     public function test_メールアドレスが未入力の場合、エラーメッセージが表示される(): void
     {
-        $this->test_UserRegister();
+        $this->test_user_register();
         $this->get('/login')->assertStatus(200);
 
         $response = $this->post('/login', [
@@ -50,7 +52,7 @@ class UserLoginValidationTest extends TestCase
 
     public function test_パスワードが未入力の場合、エラーメッセージが表示される(): void
     {
-        $this->test_UserRegister();
+        $this->test_user_register();
         $this->get('/login')->assertStatus(200);
 
         $response = $this->post('/login', [
@@ -66,7 +68,7 @@ class UserLoginValidationTest extends TestCase
 
     public function test_登録内容が一致しない場合、エラーメッセージが表示される(): void
     {
-        $this->test_UserRegister();
+        $this->test_user_register();
         $this->get('/login')->assertStatus(200);
 
         $response = $this->post('/login', [
@@ -80,10 +82,10 @@ class UserLoginValidationTest extends TestCase
         ]);
     }
 
-    //管理者のログインテスト
+    // 管理者のログインテスト
     public function test_管理者のメールアドレスが未入力の場合、エラーメッセージが表示される(): void
     {
-        $this->test_adminRegister();
+        $this->test_admin_register();
         $this->get('/admin/login')->assertStatus(200);
 
         $response = $this->post('/admin/login', [
@@ -99,7 +101,7 @@ class UserLoginValidationTest extends TestCase
 
     public function test_管理者のパスワードが未入力の場合、エラーメッセージが表示される(): void
     {
-        $this->test_adminRegister();
+        $this->test_admin_register();
         $this->get('/admin/login')->assertStatus(200);
 
         $response = $this->post('/admin/login', [
@@ -115,7 +117,7 @@ class UserLoginValidationTest extends TestCase
 
     public function test_管理者の登録内容が一致しない場合、エラーメッセージが表示される(): void
     {
-        $this->test_adminRegister();
+        $this->test_admin_register();
         $this->get('/admin/login')->assertStatus(200);
 
         $response = $this->post('/admin/login', [

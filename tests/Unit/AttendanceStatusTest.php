@@ -2,15 +2,17 @@
 
 namespace Tests\Unit;
 
-use Tests\TestCase;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use App\Models\User;
 use App\Models\Attendance;
 use App\Models\BreakRecord;
+use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
 class AttendanceStatusTest extends TestCase
 {
     use RefreshDatabase;
+
     /**
      * A basic unit test example.
      */

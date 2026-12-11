@@ -9,6 +9,7 @@ use Tests\TestCase;
 class UserRegisterValidationTest extends TestCase
 {
     use RefreshDatabase;
+
     /**
      * A basic feature test example.
      */
@@ -36,6 +37,7 @@ class UserRegisterValidationTest extends TestCase
             'email' => 'taro@example.com',
         ]);
     }
+
     public function test_メールアドレスが未入力の場合、バリデーションメッセージが表示される(): void
     {
         $this->get('/register')->assertStatus(200);
@@ -50,6 +52,7 @@ class UserRegisterValidationTest extends TestCase
             'email' => 'メールアドレスを入力してください',
         ]);
     }
+
     public function test_パスワードを8文字未満の場合、バリデーションメッセージが表示される(): void
     {
         $this->get('/register')->assertStatus(200);

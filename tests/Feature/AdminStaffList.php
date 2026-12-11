@@ -2,19 +2,19 @@
 
 namespace Tests\Feature;
 
-use Carbon\Carbon;
-use Illuminate\Support\Facades\Hash;
 use App\Models\Admin;
-use App\Models\User;
 use App\Models\Attendance;
 use App\Models\BreakRecord;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class AdminStaffList extends TestCase
 {
     use RefreshDatabase;
+
     /**
      * A basic feature test example.
      */
@@ -104,7 +104,7 @@ class AdminStaffList extends TestCase
         ]);
 
         // 2. 選択したユーザーの勤怠一覧ページを開く
-        $response = $this->get('/admin/attendance/staff/' . $user->id);
+        $response = $this->get('/admin/attendance/staff/'.$user->id);
 
         $response->assertStatus(200);
         $response->assertSee('月次 ユーザーさんの勤怠');
@@ -141,12 +141,12 @@ class AdminStaffList extends TestCase
         ]);
 
         // 2. 勤怠一覧ページを開く
-        $listResponse = $this->get('/admin/attendance/staff/' . $user->id);
+        $listResponse = $this->get('/admin/attendance/staff/'.$user->id);
         $listResponse->assertStatus(200);
         $listResponse->assertSee('href="?date=2026-11"', false);
 
         // 3. 「前月」ボタンを押す
-        $prevMonthResponse = $this->get('/admin/attendance/staff/' . $user->id . '?date=2026-11');
+        $prevMonthResponse = $this->get('/admin/attendance/staff/'.$user->id.'?date=2026-11');
 
         $prevMonthResponse->assertStatus(200);
         $prevMonthResponse->assertSee('2026/11');
@@ -181,12 +181,12 @@ class AdminStaffList extends TestCase
         ]);
 
         // 2. 勤怠一覧ページを開く
-        $listResponse = $this->get('/admin/attendance/staff/' . $user->id);
+        $listResponse = $this->get('/admin/attendance/staff/'.$user->id);
         $listResponse->assertStatus(200);
         $listResponse->assertSee('href="?date=2027-01"', false);
 
         // 3. 「翌月」ボタンを押す
-        $nextMonthResponse = $this->get('/admin/attendance/staff/' . $user->id . '?date=2027-01');
+        $nextMonthResponse = $this->get('/admin/attendance/staff/'.$user->id.'?date=2027-01');
 
         $nextMonthResponse->assertStatus(200);
         $nextMonthResponse->assertSee('2027/01');
@@ -221,15 +221,15 @@ class AdminStaffList extends TestCase
         ]);
 
         // 2. 勤怠一覧ページを開く
-        $listResponse = $this->get('/admin/attendance/staff/' . $user->id);
+        $listResponse = $this->get('/admin/attendance/staff/'.$user->id);
         $listResponse->assertStatus(200);
-        $listResponse->assertSee(url('/attendance/' . $attendance->id), false);
+        $listResponse->assertSee(url('/attendance/'.$attendance->id), false);
 
         // 3. 「詳細」ボタンを押す
-        $redirectResponse = $this->get('/attendance/' . $attendance->id);
+        $redirectResponse = $this->get('/attendance/'.$attendance->id);
         $redirectResponse->assertRedirect(route('admin.attendance.show', ['id' => $attendance->id]));
 
-        $detailResponse = $this->get('/admin/attendance/' . $attendance->id);
+        $detailResponse = $this->get('/admin/attendance/'.$attendance->id);
         $detailResponse->assertStatus(200);
         $detailResponse->assertSee('勤怠詳細');
         $detailResponse->assertSee('value="詳細遷移 スタッフ"', false);
