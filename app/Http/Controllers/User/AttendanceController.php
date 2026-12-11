@@ -15,9 +15,10 @@ use Illuminate\View\View;
 
 class AttendanceController extends Controller
 {
-
     /**
-     * Display the attendance register page.
+     * 一般ユーザーの打刻画面（本日の日付・時刻と現在の勤怠ステータス）を表示する。
+     *
+     * @return View 打刻登録画面のビュー
      */
     public function index(): View
     {
@@ -25,7 +26,7 @@ class AttendanceController extends Controller
         $now = Carbon::now();
 
         $week = ['日', '月', '火', '水', '木', '金', '土'];
-        $formattedDate = $now->format('Y-m-d') . '(' . $week[$now->dayOfWeek] . ')';
+        $formattedDate = $now->format('Y-m-d').'('.$week[$now->dayOfWeek].')';
         $formattedTime = $now->format('H:i');
 
         $attendance = Attendance::where('user_id', $user->id)
@@ -38,9 +39,11 @@ class AttendanceController extends Controller
     }
 
     /**
-     * Display the attendance list page.
+     * 打刻アクション（出勤・休憩入・休憩戻・退勤）に応じて勤怠および休憩レコードを更新する。
+     *
+     * @param  Request  $request  `action` パラメータを含む打刻リクエスト
+     * @return RedirectResponse 打刻画面へのリダイレクト
      */
-
     public function store(Request $request): RedirectResponse
     {
         $user = Auth::guard('user')->user();
@@ -55,7 +58,7 @@ class AttendanceController extends Controller
 
             switch ($action) {
                 case 'clock_in':
-                    if (!$attendance) {
+                    if (! $attendance) {
                         Attendance::create([
                             'user_id' => $user->id,
                             'attendance_date' => $today,
@@ -92,7 +95,7 @@ class AttendanceController extends Controller
                     break;
 
                 case 'clock_out':
-                    if ($attendance && $attendance->status === '出勤中' && !$attendance->clock_out) {
+                    if ($attendance && $attendance->status === '出勤中' && ! $attendance->clock_out) {
                         $attendance->update([
                             'clock_out' => $now,
                             'status' => '退勤済',
@@ -105,6 +108,12 @@ class AttendanceController extends Controller
         return redirect('/attendance');
     }
 
+    /**
+     * ログインユーザーの月次勤怠一覧と日ごとの休憩・実働時間を集計して表示する。
+     *
+     * @param  Request  $request  クエリパラメータ（`date=YYYY-MM`）を含むリクエスト
+     * @return View 一般ユーザー用月次勤怠一覧画面のビュー
+     */
     public function list(Request $request): View
     {
         $user = Auth::guard('user')->user();
@@ -136,7 +145,6 @@ class AttendanceController extends Controller
         $currentDay = $date->copy()->startOfMonth();
         $lastDay = $date->copy()->endOfMonth();
 
-
         $formattedAttendanceRecords = collect(CarbonPeriod::create($startOfMonth, $endOfMonth))
             ->map(function (Carbon $day) use ($attendances, $week) {
                 $dayKey = $day->toDateString();
@@ -144,53 +152,53 @@ class AttendanceController extends Controller
 
                 $attendance = $attendances->get($dayKey);
 
-            if (!$attendance) {
+                if (! $attendance) {
+                    return [
+                        'id' => null,
+                        'date' => $day->format('m/d').'('.$week[$day->dayOfWeek].')',
+                        'clock_in' => '',
+                        'clock_out' => '',
+                        'total_break_time' => '',
+                        'total_time' => '',
+                    ];
+                }
+
+                $clockInFormatted = $attendance->clock_in
+                    ? Carbon::parse($attendance->clock_in)->format('H:i')
+                    : '';
+
+                $clockOutFormatted = $attendance->clock_out
+                    ? Carbon::parse($attendance->clock_out)->format('H:i')
+                    : '';
+
+                $breakMinutes = $attendance->breakRecord
+                    ->filter(fn ($b): bool => ! is_null($b->break_in) && ! is_null($b->break_out))
+                    ->map(fn ($b): int => Carbon::parse($b->break_in)->diffInMinutes(Carbon::parse($b->break_out)))
+                    ->sum();
+
+                $totalBreakFormatted = $breakMinutes > 0
+                    ? sprintf('%02d:%02d', intdiv($breakMinutes, 60), $breakMinutes % 60)
+                    : '';
+
+                $totalWorkFormatted = '';
+                if ($attendance->clock_in && $attendance->clock_out) {
+                    $workMinutes = max(
+                        0,
+                        Carbon::parse($attendance->clock_in)->diffInMinutes(Carbon::parse($attendance->clock_out)) - $breakMinutes
+                    );
+
+                    $totalWorkFormatted = sprintf('%02d:%02d', intdiv($workMinutes, 60), $workMinutes % 60);
+                }
+
                 return [
-                    'id' => null,
-                    'date' => $day->format('m/d') . '(' . $week[$day->dayOfWeek] . ')',
-                    'clock_in' => '',
-                    'clock_out' => '',
-                    'total_break_time' => '',
-                    'total_time' => '',
+                    'id' => $attendance->id,
+                    'date' => $day->format('m/d').'('.$week[$day->dayOfWeek].')',
+                    'clock_in' => $clockInFormatted,
+                    'clock_out' => $clockOutFormatted,
+                    'total_break_time' => $totalBreakFormatted,
+                    'total_time' => $totalWorkFormatted,
                 ];
-            }
-
-            $clockInFormatted = $attendance->clock_in
-                ? Carbon::parse($attendance->clock_in)->format('H:i')
-                : '';
-
-            $clockOutFormatted = $attendance->clock_out
-                ? Carbon::parse($attendance->clock_out)->format('H:i')
-                : '';
-
-            $breakMinutes = $attendance->breakRecord
-                ->filter(fn ($b): bool => !is_null($b->break_in) && !is_null($b->break_out))
-                ->map(fn ($b): int => Carbon::parse($b->break_in)->diffInMinutes(Carbon::parse($b->break_out)))
-                ->sum();
-
-            $totalBreakFormatted = $breakMinutes > 0
-                ? sprintf('%02d:%02d', intdiv($breakMinutes, 60), $breakMinutes % 60)
-                : '';
-
-            $totalWorkFormatted = '';
-            if ($attendance->clock_in && $attendance->clock_out) {
-                $workMinutes = max(
-                    0,
-                    Carbon::parse($attendance->clock_in)->diffInMinutes(Carbon::parse($attendance->clock_out)) - $breakMinutes
-                );
-
-                $totalWorkFormatted = sprintf('%02d:%02d', intdiv($workMinutes, 60), $workMinutes % 60);
-            }
-
-            return [
-                'id' => $attendance->id,
-                'date' => $day->format('m/d') . '(' . $week[$day->dayOfWeek] . ')',
-                'clock_in' => $clockInFormatted,
-                'clock_out' => $clockOutFormatted,
-                'total_break_time' => $totalBreakFormatted,
-                'total_time' => $totalWorkFormatted,
-            ];
-        })->values()->all();
+            })->values()->all();
 
         return view('user.user-attendance-list', compact(
             'date',
@@ -200,6 +208,12 @@ class AttendanceController extends Controller
         ));
     }
 
+    /**
+     * ログインユーザー本人の指定勤怠レコード詳細（承認待ち申請があればその内容を含む）を表示する。
+     *
+     * @param  int|string  $id  勤怠レコードID
+     * @return View 一般ユーザー用勤怠詳細画面のビュー
+     */
     public function show(int|string $id): View
     {
         $user = Auth::guard('user')->user();

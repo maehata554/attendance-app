@@ -4,18 +4,23 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StampCorrectionRequest;
+use App\Models\Attendance;
 use App\Models\User;
 use Carbon\Carbon;
-use Illuminate\View\View;
-use Illuminate\Http\RedirectResponse;
 use Carbon\CarbonPeriod;
-use App\Models\Attendance;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class CheckController extends Controller
 {
+    /**
+     * 認証中の管理者ユーザーに管理者ステータスフラグを付与する。
+     *
+     * @return void
+     */
     private function syncAdminAuth(): void
     {
         $adminUser = Auth::guard('admin')->user();
@@ -24,6 +29,12 @@ class CheckController extends Controller
             $adminUser->admin_status = true;
         }
     }
+
+    /**
+     * 指定日（または当日）の全ユーザー勤怠一覧と合計休憩・実働時間を集計して表示する。
+     *
+     * @return View 管理者用日次勤怠一覧画面のビュー
+     */
     public function index(): View
     {
         $this->syncAdminAuth();
@@ -39,17 +50,17 @@ class CheckController extends Controller
         $previousDay = $date->copy()->subDay()->format('Y-m-d');
         $nextDay = $date->copy()->addDay()->format('Y-m-d');
 
-        //一般ユーザーを取得
+        // 一般ユーザーを取得
         $users = User::orderBy('id')->get();
-        //全ユーザーの勤怠データを取得
+        // 全ユーザーの勤怠データを取得
         $attendanceRecords = Attendance::with('breakRecord')->whereDate('attendance_date', $targetDateString)->get()->keyBy('user_id');
 
-        //勤怠レコードに勤怠時間・休憩時間を表示
+        // 勤怠レコードに勤怠時間・休憩時間を表示
         $attendanceRecords = $attendanceRecords->map(
             function (Attendance $attendance): Attendance {
                 $breakMinutes = $attendance->breakRecord
-                    ->filter(fn($b): bool => !is_null($b->break_in) && !is_null($b->break_out))
-                    ->map(fn($b): int => Carbon::parse($b->break_in)->diffInMinutes(Carbon::parse($b->break_out)))
+                    ->filter(fn ($b): bool => ! is_null($b->break_in) && ! is_null($b->break_out))
+                    ->map(fn ($b): int => Carbon::parse($b->break_in)->diffInMinutes(Carbon::parse($b->break_out)))
                     ->sum();
 
                 $attendance->total_break_minutes = $breakMinutes;
@@ -69,9 +80,11 @@ class CheckController extends Controller
                     $attendance->total_work_formatted = '';
                     $attendance->total_time = null;
                 }
+
                 return $attendance;
             }
         );
+
         return view(
             'admin.admin-attendance-list',
             compact(
@@ -83,7 +96,13 @@ class CheckController extends Controller
             )
         );
     }
-    //詳細の表示
+
+    /**
+     * 指定された勤怠レコードの詳細と休憩履歴を表示する。
+     *
+     * @param  int|string  $id  勤怠レコードID
+     * @return View 管理者用勤怠詳細画面のビュー
+     */
     public function show(int|string $id): View
     {
         $this->syncAdminAuth();
@@ -108,13 +127,21 @@ class CheckController extends Controller
             'breaks' => $breaks,
             'comment' => $attendance->comment ?? '',
         ];
+
         return view('admin.admin-detail', compact('attendance', 'user', 'attendanceRecord'));
     }
 
+    /**
+     * 指定された勤怠レコードを更新する。
+     *
+     * @param  StampCorrectionRequest  $request  バリデーション済みの勤怠修正リクエスト
+     * @param  Attendance|int|string  $attendance  更新対象の勤怠レコードまたはそのID
+     * @return RedirectResponse 管理者用日次勤怠一覧画面へのリダイレクト
+     */
     public function update(StampCorrectionRequest $request, Attendance|int|string $attendance): RedirectResponse
     {
         $this->syncAdminAuth();
-        if (!$attendance instanceof Attendance) {
+        if (! $attendance instanceof Attendance) {
             $attendance = Attendance::with('breakRecord')->findOrFail($attendance);
         } else {
             $attendance->loadMissing('breakRecord');
@@ -125,11 +152,11 @@ class CheckController extends Controller
         DB::transaction(function () use ($request, $attendance, $validated) {
             $baseDate = Carbon::parse($attendance->attendance_date)->toDateString();
 
-            $clockIn = !empty($validated['new_clock_in'])
+            $clockIn = ! empty($validated['new_clock_in'])
                 ? Carbon::parse("{$baseDate} {$validated['new_clock_in']}:00")
                 : $attendance->clock_in;
 
-            $clockOut = !empty($validated['new_clock_out'])
+            $clockOut = ! empty($validated['new_clock_out'])
                 ? Carbon::parse("{$baseDate} {$validated['new_clock_out']}:00")
                 : $attendance->clock_out;
 
@@ -164,15 +191,25 @@ class CheckController extends Controller
             ->route('admin.attendance-list', ['date' => Carbon::parse($attendance->attendance_date)->toDateString()]);
     }
 
-    //スタッフ一覧
+    /**
+     * スタッフ（一般ユーザー）一覧を表示する。
+     *
+     * @return View スタッフ一覧画面のビュー
+     */
     public function staffList(): View
     {
         $this->syncAdminAuth();
         $users = User::orderBy('id')->get();
+
         return view('admin.staff-list', compact('users'));
     }
 
-    //合計休憩時間を計算
+    /**
+     * 勤怠レコードに紐づく完了済み休憩の合計分数を算出する。
+     *
+     * @param  Attendance  $attendance  休憩レコードを読み込み済みの勤怠モデル
+     * @return int 合計休憩時間（分）
+     */
     private function calcBreakMinutes(Attendance $attendance): int
     {
         $minutes = 0;
@@ -189,13 +226,24 @@ class CheckController extends Controller
         return $minutes;
     }
 
-    // 分数を「HH:mm:00」形式に変換
+    /**
+     * 分数を「HH:mm:00」形式に変換する。
+     *
+     * @param  int  $minutes  変換する分数
+     * @return string 「HH:mm:00」形式の時間文字列
+     */
     private function minutesToTimeString(int $minutes): string
     {
         return sprintf('%02d:%02d:00', intdiv($minutes, 60), $minutes % 60);
     }
 
-    // スタッフの月次勤怠
+    /**
+     * 指定スタッフの月次勤怠データを1日〜末日まで整形して表示する。
+     *
+     * @param  Request  $request  クエリパラメータ（`date=YYYY-MM`）を含むリクエスト
+     * @param  int|string  $id  対象スタッフのユーザーID
+     * @return View スタッフ別月次勤怠一覧画面のビュー
+     */
     public function staffAttendanceList(Request $request, $id): View
     {
         $this->syncAdminAuth();
@@ -235,7 +283,7 @@ class CheckController extends Controller
                     $dateKey = $day->toDateString();
                     $attendance = $attendances->get($dateKey);
 
-                    if (!$attendance) {
+                    if (! $attendance) {
                         return [
                             'id' => null,
                             'date' => $day->format('Y/m/d'),
@@ -245,20 +293,21 @@ class CheckController extends Controller
                             'total_time' => null,
                         ];
                     }
-                $breakMinutes = $this->calcBreakMinutes($attendance);
-                $totalBreakTime = $breakMinutes > 0 ? $this->minutesToTimeString($breakMinutes) : null;
+                    $breakMinutes = $this->calcBreakMinutes($attendance);
+                    $totalBreakTime = $breakMinutes > 0 ? $this->minutesToTimeString($breakMinutes) : null;
 
-                $totalTime = null;
-                if ($attendance->clock_in && $attendance->clock_out) {
-                    $workMinutes = max(
-                        0,
-                        Carbon::parse($attendance->clock_in)->diffInMinutes(Carbon::parse($attendance->clock_out)) - $breakMinutes
-                    );
+                    $totalTime = null;
+                    if ($attendance->clock_in && $attendance->clock_out) {
+                        $workMinutes = max(
+                            0,
+                            Carbon::parse($attendance->clock_in)->diffInMinutes(Carbon::parse($attendance->clock_out)) - $breakMinutes
+                        );
 
-                    if ($workMinutes > 0) {
-                        $totalTime = $this->minutesToTimeString($workMinutes);
+                        if ($workMinutes > 0) {
+                            $totalTime = $this->minutesToTimeString($workMinutes);
+                        }
                     }
-                }
+
                     return [
                         'id' => $attendance->id,
                         'date' => $day->format('Y/m/d'),
@@ -271,9 +320,6 @@ class CheckController extends Controller
             )
             ->values()
             ->all();
-
-
-
 
         return view('admin.staff-attendance-list', [
             'user' => $user,

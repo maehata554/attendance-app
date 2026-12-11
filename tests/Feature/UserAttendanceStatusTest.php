@@ -2,16 +2,17 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use App\Models\Attendance;
-use Tests\TestCase;
+use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
 
 class UserAttendanceStatusTest extends TestCase
 {
     use RefreshDatabase;
+
     /**
      * A basic feature test example.
      */

@@ -2,17 +2,18 @@
 
 namespace Tests\Feature;
 
-use Carbon\Carbon;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use App\Models\User;
 use App\Models\Attendance;
 use App\Models\BreakRecord;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class AttendanceList extends TestCase
 {
     use RefreshDatabase;
+
     /**
      * A basic feature test example.
      */
@@ -209,13 +210,13 @@ class AttendanceList extends TestCase
         // 2. 勤怠一覧ページを開く
         $listResponse = $this->get('/attendance/list?date=2026-12');
         $listResponse->assertStatus(200);
-        $listResponse->assertSee(url('/attendance/' . $attendance->id), false);
+        $listResponse->assertSee(url('/attendance/'.$attendance->id), false);
 
         // 3. 「詳細」ボタンを押下する（勤怠一覧のリンクを辿り勤怠詳細画面へ遷移する）
-        $routerResponse = $this->get('/attendance/' . $attendance->id);
+        $routerResponse = $this->get('/attendance/'.$attendance->id);
         $routerResponse->assertRedirect(route('attendance.detail', ['id' => $attendance->id]));
 
-        $detailResponse = $this->get('/attendance/detail/' . $attendance->id);
+        $detailResponse = $this->get('/attendance/detail/'.$attendance->id);
         $detailResponse->assertStatus(200);
         $detailResponse->assertSee('勤怠詳細');
         $detailResponse->assertSee('高橋 健太');

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Carbon\Carbon;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -19,7 +20,7 @@ class StampCorrectionRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
@@ -63,8 +64,8 @@ class StampCorrectionRequest extends FormRequest
                 $rawIn = $breakIns[$i] ?? null;
                 $rawOut = $breakOuts[$i] ?? null;
 
-                $bIn = !empty($rawIn) ? Carbon::createFromFormat('H:i', $rawIn) : null;
-                $bOut = !empty($rawOut) ? Carbon::createFromFormat('H:i', $rawOut) : null;
+                $bIn = ! empty($rawIn) ? Carbon::createFromFormat('H:i', $rawIn) : null;
+                $bOut = ! empty($rawOut) ? Carbon::createFromFormat('H:i', $rawOut) : null;
 
                 // 2. 休憩開始時間が出勤時間より前、または退勤時間より後
                 if ($bIn) {
@@ -83,4 +84,3 @@ class StampCorrectionRequest extends FormRequest
         });
     }
 }
-

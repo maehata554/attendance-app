@@ -3,17 +3,22 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\AttendanceRequest;
 use App\Models\Attendance;
-use Illuminate\View\View;
+use App\Models\AttendanceRequest;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Fluent;
-use Carbon\Carbon;
+use Illuminate\View\View;
+
 class StampCorrectionController extends Controller
 {
-
+    /**
+     * 認証中の管理者ユーザーに管理者ステータスフラグを付与する。
+     *
+     * @return void
+     */
     private function syncAdminAuth(): void
     {
         $adminUser = Auth::guard('admin')->user();
@@ -22,7 +27,12 @@ class StampCorrectionController extends Controller
             $adminUser->admin_status = true;
         }
     }
-    //修正申請一覧
+
+    /**
+     * 勤怠修正申請一覧を取得・整形して表示する。
+     *
+     * @return View 管理者用修正申請一覧画面のビュー
+     */
     public function index(): View
     {
         $this->syncAdminAuth();
@@ -52,6 +62,9 @@ class StampCorrectionController extends Controller
 
     /**
      * 修正申請詳細の表示
+     *
+     * @param  int|string  $attendance_correct_request_id  修正申請ID
+     * @return View 管理者用修正申請詳細画面のビュー
      */
     public function show(int|string $attendance_correct_request_id): View
     {
@@ -100,7 +113,10 @@ class StampCorrectionController extends Controller
     }
 
     /**
-     * 修正申請の承認処理
+     * 勤怠修正申請を承認し、対象勤怠・休憩レコードを更新して申請ステータスを承認済みにする。
+     *
+     * @param  int|string  $attendance_correct_request_id  承認対象の勤怠修正申請ID
+     * @return RedirectResponse 修正申請一覧画面へのリダイレクト
      */
     public function approve(int|string $attendance_correct_request_id): RedirectResponse
     {
@@ -133,18 +149,17 @@ class StampCorrectionController extends Controller
                             $bIn = $b->requested_break_in ?? $b->break_in;
                             $bOut = $b->requested_break_out ?? $b->break_out;
 
-                if ($bIn && $bOut) {
+                            if ($bIn && $bOut) {
 
-                    $attendance->breakRecord()->create([
-                        'break_in' => Carbon::parse("{$baseDate} " . Carbon::parse($bIn)->format('H:i:s')),
-                        'break_out' => Carbon::parse("{$baseDate} " . Carbon::parse($bOut)->format('H:i:s')),
-                        ]);
-                    }
-                })
-                ->all();
+                                $attendance->breakRecord()->create([
+                                    'break_in' => Carbon::parse("{$baseDate} ".Carbon::parse($bIn)->format('H:i:s')),
+                                    'break_out' => Carbon::parse("{$baseDate} ".Carbon::parse($bOut)->format('H:i:s')),
+                                ]);
+                            }
+                        })
+                        ->all();
+                }
             }
-        }
-
 
             // 修正申請を「承認済み」へ更新
             $req->update([
@@ -152,12 +167,19 @@ class StampCorrectionController extends Controller
             ]);
         });
 
-        return redirect()->route('attendance.request.list');
+        $this->syncAdminAuth();
+
+        return redirect()->back();
     }
 
+    /**
+     * 内部ステータス値を画面表示用の日本語承認ステータス文字列へ変換する。
+     *
+     * @param  string|null  $status  申請ステータス値
+     * @return string 表示用ステータス文字列（`'承認待ち'` または `'承認済み'` など）
+     */
     private function mapApprovalStatus(?string $status): string
     {
-        $this->syncAdminAuth();
         return match ($status) {
             'pending', '承認待ち' => '承認待ち',
             'approved', '承認済み' => '承認済み',
@@ -165,4 +187,3 @@ class StampCorrectionController extends Controller
         };
     }
 }
-

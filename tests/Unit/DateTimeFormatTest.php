@@ -3,8 +3,8 @@
 namespace Tests\Unit;
 
 use App\Models\User;
-use Tests\TestCase;
 use Carbon\Carbon;
+use Tests\TestCase;
 
 class DateTimeFormatTest extends TestCase
 {

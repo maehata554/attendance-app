@@ -30,6 +30,7 @@ class AttendanceRequest extends Model
     {
         return $this->belongsTo(Attendance::class);
     }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

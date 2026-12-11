@@ -86,7 +86,7 @@ class AttendanceSeeder extends Seeder
         }
     }
 
-    //他ユーザー
+    // 他ユーザー
     private function seedOtherUser(
         int $userId,
         CarbonImmutable $now
@@ -103,7 +103,7 @@ class AttendanceSeeder extends Seeder
 
         $currentMonthDates = array_values(array_filter(
             $this->weekdaysInMonth($now),
-            fn(CarbonImmutable $date): bool => $date->lte($now)
+            fn (CarbonImmutable $date): bool => $date->lte($now)
         ));
 
         $this->seedDeterministicMonth(

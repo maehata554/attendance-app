@@ -2,17 +2,18 @@
 
 namespace Tests\Feature;
 
-use Carbon\Carbon;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use App\Models\User;
 use App\Models\Attendance;
 use App\Models\BreakRecord;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class DetailShow extends TestCase
 {
     use RefreshDatabase;
+
     /**
      * A basic feature test example.
      */
@@ -40,7 +41,7 @@ class DetailShow extends TestCase
     {
         $this->loginUser($user);
 
-        return $this->get('/attendance/detail/' . $attendance->id);
+        return $this->get('/attendance/detail/'.$attendance->id);
     }
 
     public function test_勤怠詳細画面の名前がログインユーザーの氏名になっている(): void
