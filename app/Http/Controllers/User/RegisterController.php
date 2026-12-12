@@ -39,7 +39,8 @@ class RegisterController extends Controller
         // 登録後に一般ユーザーとしてログインさせる
         Auth::guard('user')->login($user);
         $request->session()->regenerate();
+        $user->sendEmailVerificationNotification();
 
-        return redirect()->route('user.attendance');
+        return redirect()->route('verification.notice');
     }
 }

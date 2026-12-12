@@ -7,6 +7,7 @@ use App\Http\Controllers\Router\AttendanceDetailRouterController;
 use App\Http\Controllers\User\AttendanceController;
 use App\Http\Controllers\User\AttendanceRequestController;
 use App\Http\Controllers\User\AuthController as UserAuthController;
+use App\Http\Controllers\User\EmailVerificationController;
 use App\Http\Controllers\User\RegisterController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -37,8 +38,21 @@ Route::middleware('guest:user')->group(function () {
     Route::get('/login', [UserAuthController::class, 'showLoginForm'])->name('user.login');
     Route::post('/login', [UserAuthController::class, 'login'])->name('login.post');
 });
-// 一般ユーザーのログイン後
+// 一般ユーザーのメール認証（ログイン済み・未認証ユーザーもアクセス可能）
 Route::middleware('auth:user')->group(function () {
+    Route::get('/email/verify', [EmailVerificationController::class, 'notice'])
+        ->name('verification.notice');
+
+    Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('verification.verify');
+
+    Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
+        ->middleware('throttle:6,1')
+        ->name('verification.send');
+});
+// 一般ユーザーのログイン後
+Route::middleware(['auth:user', 'verified.user'])->group(function () {
     Route::get('/attendance', [AttendanceController::class, 'index'])->name('user.attendance');
     Route::post('/attendance', [AttendanceController::class, 'store'])->name('user.attendance.store');
     Route::post('/logout', [UserAuthController::class, 'logout'])->name('user.logout');
