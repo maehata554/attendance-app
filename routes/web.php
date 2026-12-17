@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\CheckController;
 use App\Http\Controllers\Admin\StampCorrectionController;
 use App\Http\Controllers\Router\AttendanceDetailRouterController;
 use App\Http\Controllers\User\AttendanceController;
+use App\Http\Controllers\User\AttendanceReportController;
 use App\Http\Controllers\User\AttendanceRequestController;
 use App\Http\Controllers\User\AuthController as UserAuthController;
 use App\Http\Controllers\User\EmailVerificationController;
@@ -61,6 +62,8 @@ Route::middleware(['auth:user', 'verified.user'])->group(function () {
     Route::get('/attendance/list', [AttendanceController::class, 'list'])->name('attendance.list');
     // 勤怠詳細画面へ飛ぶ
     Route::get('/attendance/detail/{id}', [AttendanceController::class, 'show'])->name('attendance.detail');
+    // マイ勤怠レポート
+    Route::get('/attendance/report', [AttendanceReportController::class, 'index'])->name('attendance.report');
     // 申請詳細
     Route::get('/application/{id}', [AttendanceRequestController::class, 'show'])->name('attendance.request.show');
     // 勤怠修正の申請
@@ -118,3 +121,7 @@ Route::prefix('admin')->name('admin.')->middleware('auth:admin')->group(function
     Route::post('/stamp_correction_request/approve/{attendance_correct_request_id}', [StampCorrectionController::class, 'approve'])->name('stamp-correction.approve');
     Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
 });
+// Blade 側の action="/export" (POST) に対応する CSV 出力ルート
+Route::post('/export', [CheckController::class, 'exportStaffAttendanceCsv'])
+    ->middleware('auth:admin')
+    ->name('admin.staff-attendance.export');
