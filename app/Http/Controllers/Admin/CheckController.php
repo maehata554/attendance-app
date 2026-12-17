@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CheckController extends Controller
 {
@@ -238,20 +239,78 @@ class CheckController extends Controller
     }
 
     /**
-     * 指定スタッフの月次勤怠データを1日〜末日まで整形して表示する。
+     * 指定ユーザー・指定月の日次勤怠レコード配列を作成する。
      *
-     * @param  Request  $request  クエリパラメータ（`date=YYYY-MM`）を含むリクエスト
-     * @param  int|string  $id  対象スタッフのユーザーID
-     * @return View スタッフ別月次勤怠一覧画面のビュー
+     * @param  User  $user  対象スタッフ
+     * @param  Carbon  $month  対象月の月初Carbonインスタンス
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildMonthlyAttendanceRecords(User $user, Carbon $month): array
+    {
+        $startOfMonth = $month->copy()->startOfMonth();
+        $endOfMonth = $month->copy()->endOfMonth();
+
+        $attendances = Attendance::with('breakRecord')
+            ->where('user_id', $user->id)
+            ->whereBetween('attendance_date', [$startOfMonth->toDateString(), $endOfMonth->toDateString()])
+            ->get()
+            ->keyBy(function ($attendance) {
+                return Carbon::parse($attendance->attendance_date)->toDateString();
+            });
+
+        return collect(CarbonPeriod::create($startOfMonth, $endOfMonth))
+            ->map(function (Carbon $day) use ($attendances): array {
+                $dateKey = $day->toDateString();
+                $attendance = $attendances->get($dateKey);
+
+                if (! $attendance) {
+                    return [
+                        'id' => null,
+                        'date' => $day->format('Y/m/d'),
+                        'clock_in' => '',
+                        'clock_out' => '',
+                        'total_break_time' => null,
+                        'total_time' => null,
+                    ];
+                }
+
+                $breakMinutes = $this->calcBreakMinutes($attendance);
+                $totalBreakTime = $breakMinutes > 0 ? $this->minutesToTimeString($breakMinutes) : null;
+
+                $totalTime = null;
+                if ($attendance->clock_in && $attendance->clock_out) {
+                    $workMinutes = max(
+                        0,
+                        Carbon::parse($attendance->clock_in)->diffInMinutes(Carbon::parse($attendance->clock_out)) - $breakMinutes
+                    );
+
+                    if ($workMinutes > 0) {
+                        $totalTime = $this->minutesToTimeString($workMinutes);
+                    }
+                }
+
+                return [
+                    'id' => $attendance->id,
+                    'date' => $day->format('Y/m/d'),
+                    'clock_in' => $attendance->clock_in ? Carbon::parse($attendance->clock_in)->format('H:i') : '',
+                    'clock_out' => $attendance->clock_out ? Carbon::parse($attendance->clock_out)->format('H:i') : '',
+                    'total_break_time' => $totalBreakTime,
+                    'total_time' => $totalTime,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * 指定スタッフの月次勤怠データを1日〜末日まで整形して表示する。
      */
     public function staffAttendanceList(Request $request, $id): View
     {
         $this->syncAdminAuth();
 
-        // ルートの {id} から対象ユーザーを取得
         $user = User::findOrFail($id);
 
-        // 対象月の決定（?date=YYYY-MM が指定されていればその月、なければ当月）
         $dateParam = $request->input('date');
         try {
             $month = $dateParam
@@ -264,62 +323,7 @@ class CheckController extends Controller
         $previousMonth = $month->copy()->subMonth()->format('Y-m');
         $nextMonth = $month->copy()->addMonth()->format('Y-m');
 
-        $startOfMonth = $month->copy()->startOfMonth();
-        $endOfMonth = $month->copy()->endOfMonth();
-
-        // 対象月の勤怠データを日付（Y-m-d）をキーにして取得
-        $attendances = Attendance::with('breakRecord')
-            ->where('user_id', $user->id)
-            ->whereBetween('attendance_date', [$startOfMonth->toDateString(), $endOfMonth->toDateString()])
-            ->get()
-            ->keyBy(function ($attendance) {
-                return Carbon::parse($attendance->attendance_date)->toDateString();
-            });
-
-        // 1日〜末日まで各日の表示データを組み立てる
-        $formattedAttendanceRecords = collect(CarbonPeriod::create($startOfMonth, $endOfMonth))
-            ->map(
-                function (Carbon $day) use ($attendances): array {
-                    $dateKey = $day->toDateString();
-                    $attendance = $attendances->get($dateKey);
-
-                    if (! $attendance) {
-                        return [
-                            'id' => null,
-                            'date' => $day->format('Y/m/d'),
-                            'clock_in' => '',
-                            'clock_out' => '',
-                            'total_break_time' => null,
-                            'total_time' => null,
-                        ];
-                    }
-                    $breakMinutes = $this->calcBreakMinutes($attendance);
-                    $totalBreakTime = $breakMinutes > 0 ? $this->minutesToTimeString($breakMinutes) : null;
-
-                    $totalTime = null;
-                    if ($attendance->clock_in && $attendance->clock_out) {
-                        $workMinutes = max(
-                            0,
-                            Carbon::parse($attendance->clock_in)->diffInMinutes(Carbon::parse($attendance->clock_out)) - $breakMinutes
-                        );
-
-                        if ($workMinutes > 0) {
-                            $totalTime = $this->minutesToTimeString($workMinutes);
-                        }
-                    }
-
-                    return [
-                        'id' => $attendance->id,
-                        'date' => $day->format('Y/m/d'),
-                        'clock_in' => $attendance->clock_in ? Carbon::parse($attendance->clock_in)->format('H:i') : '',
-                        'clock_out' => $attendance->clock_out ? Carbon::parse($attendance->clock_out)->format('H:i') : '',
-                        'total_break_time' => $totalBreakTime,
-                        'total_time' => $totalTime,
-                    ];
-                }
-            )
-            ->values()
-            ->all();
+        $formattedAttendanceRecords = $this->buildMonthlyAttendanceRecords($user, $month);
 
         return view('admin.staff-attendance-list', [
             'user' => $user,
@@ -328,5 +332,67 @@ class CheckController extends Controller
             'nextMonth' => $nextMonth,
             'formattedAttendanceRecords' => $formattedAttendanceRecords,
         ]);
+    }
+
+    /**
+     * 選択されたスタッフ・月の月次勤怠一覧をCSVファイルとしてダウンロードする。
+     */
+    public function exportStaffAttendanceCsv(Request $request): StreamedResponse
+    {
+        $this->syncAdminAuth();
+
+        $validated = $request->validate([
+            'user_id' => ['required', 'integer', 'exists:users,id'],
+            'year_month' => ['nullable', 'string'],
+        ]);
+
+        $user = User::findOrFail($validated['user_id']);
+
+        $yearMonthParam = $validated['year_month'] ?? null;
+        try {
+            $month = $yearMonthParam
+                ? Carbon::createFromFormat('Y-m', $yearMonthParam)->startOfMonth()
+                : Carbon::today()->startOfMonth();
+        } catch (\Exception $e) {
+            $month = Carbon::today()->startOfMonth();
+        }
+
+        $records = $this->buildMonthlyAttendanceRecords($user, $month);
+
+        $fileName = sprintf('attendance_%d_%s.csv', $user->id, $month->format('Y-m'));
+
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
+        ];
+
+        return response()->stream(function () use ($records) {
+            $handle = fopen('php://output', 'w');
+
+            // Excelでの文字化け防止のためUTF-8 BOMを付与
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, ['日付', '出勤', '退勤', '休憩', '合計']);
+
+            foreach ($records as $row) {
+                $breakFormatted = ! empty($row['total_break_time'])
+                    ? Carbon::parse($row['total_break_time'])->format('G:i')
+                    : '';
+
+                $totalFormatted = ! empty($row['total_time'])
+                    ? Carbon::parse($row['total_time'])->format('G:i')
+                    : '';
+
+                fputcsv($handle, [
+                    $row['date'],
+                    $row['clock_in'],
+                    $row['clock_out'],
+                    $breakFormatted,
+                    $totalFormatted,
+                ]);
+            }
+
+            fclose($handle);
+        }, 200, $headers);
     }
 }

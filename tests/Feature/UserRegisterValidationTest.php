@@ -112,7 +112,7 @@ class UserRegisterValidationTest extends TestCase
             'password_confirmation' => 'password123',
         ]);
 
-        $response->assertRedirect(route('user.attendance'));
+        $response->assertRedirect(route('verification.notice'));
         $this->assertDatabaseHas('users', [
             'name' => '佐藤 花子',
             'email' => 'hanako@example.com',

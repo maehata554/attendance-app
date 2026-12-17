@@ -13,10 +13,12 @@ class AdminSeeder extends Seeder
      */
     public function run(): void
     {
-        Admin::factory()->create([
-            'name' => '管理者',
-            'email' => 'admin@example.com',
-            'password' => Hash::make('password'),
-        ]); //
+        Admin::query()->updateOrCreate(
+            ['email' => 'admin@example.com'],
+            [
+                'name' => '管理者',
+                'password' => Hash::make('password'),
+            ]
+        );
     }
 }

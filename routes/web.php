@@ -5,8 +5,10 @@ use App\Http\Controllers\Admin\CheckController;
 use App\Http\Controllers\Admin\StampCorrectionController;
 use App\Http\Controllers\Router\AttendanceDetailRouterController;
 use App\Http\Controllers\User\AttendanceController;
+use App\Http\Controllers\User\AttendanceReportController;
 use App\Http\Controllers\User\AttendanceRequestController;
 use App\Http\Controllers\User\AuthController as UserAuthController;
+use App\Http\Controllers\User\EmailVerificationController;
 use App\Http\Controllers\User\RegisterController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -37,8 +39,21 @@ Route::middleware('guest:user')->group(function () {
     Route::get('/login', [UserAuthController::class, 'showLoginForm'])->name('user.login');
     Route::post('/login', [UserAuthController::class, 'login'])->name('login.post');
 });
-// 一般ユーザーのログイン後
+// 一般ユーザーのメール認証（ログイン済み・未認証ユーザーもアクセス可能）
 Route::middleware('auth:user')->group(function () {
+    Route::get('/email/verify', [EmailVerificationController::class, 'notice'])
+        ->name('verification.notice');
+
+    Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('verification.verify');
+
+    Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
+        ->middleware('throttle:6,1')
+        ->name('verification.send');
+});
+// 一般ユーザーのログイン後
+Route::middleware(['auth:user', 'verified.user'])->group(function () {
     Route::get('/attendance', [AttendanceController::class, 'index'])->name('user.attendance');
     Route::post('/attendance', [AttendanceController::class, 'store'])->name('user.attendance.store');
     Route::post('/logout', [UserAuthController::class, 'logout'])->name('user.logout');
@@ -47,6 +62,8 @@ Route::middleware('auth:user')->group(function () {
     Route::get('/attendance/list', [AttendanceController::class, 'list'])->name('attendance.list');
     // 勤怠詳細画面へ飛ぶ
     Route::get('/attendance/detail/{id}', [AttendanceController::class, 'show'])->name('attendance.detail');
+    // マイ勤怠レポート
+    Route::get('/attendance/report', [AttendanceReportController::class, 'index'])->name('attendance.report');
     // 申請詳細
     Route::get('/application/{id}', [AttendanceRequestController::class, 'show'])->name('attendance.request.show');
     // 勤怠修正の申請
@@ -104,3 +121,7 @@ Route::prefix('admin')->name('admin.')->middleware('auth:admin')->group(function
     Route::post('/stamp_correction_request/approve/{attendance_correct_request_id}', [StampCorrectionController::class, 'approve'])->name('stamp-correction.approve');
     Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
 });
+// Blade 側の action="/export" (POST) に対応する CSV 出力ルート
+Route::post('/export', [CheckController::class, 'exportStaffAttendanceCsv'])
+    ->middleware('auth:admin')
+    ->name('admin.staff-attendance.export');

@@ -35,6 +35,13 @@ class AuthController extends Controller
             ])->onlyInput('email');
         }
         $request->session()->regenerate();
+        
+        /** @var \App\Models\User $user */
+        $user = Auth::guard('user')->user();
+
+        if (! $user->hasVerifiedEmail()) {
+            return redirect()->route('verification.notice');
+        }
 
         return redirect()->route('user.attendance');
     }
