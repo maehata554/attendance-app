@@ -11,7 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
-class AdminAttendancelist extends TestCase
+class AdminAttendanceList extends TestCase
 {
     use RefreshDatabase;
 
